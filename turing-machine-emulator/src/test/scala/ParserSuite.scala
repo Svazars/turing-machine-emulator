@@ -53,4 +53,32 @@ class ParserSuite extends AnyFunSuite {
   test("Alphabet & tapes switch") {
     assertThrows[IllegalArgumentException] { Parser.parse(List("tapes = [left]", "alphabet = [x, y, z]").iterator) }
   }
+
+  test("Forbid duplicate alphabet symbols") {
+    assertThrows[IllegalArgumentException] {
+      Parser.parse(List("alphabet = [ #, 0, #]", "tapes = [ right ]", "START:", "# -> #R START").iterator)
+    }
+  }
+
+  test("Unique program rules") {
+    assertThrows[IllegalArgumentException] {
+      Parser.parse(List("alphabet = [ #, 0, 1]", "tapes = [ right ]", "START:", "# -> #R START", "# -> #R START").iterator)
+    }
+  }
+
+  test("Invalid alphabet definitions") {
+    assertThrows[IllegalArgumentException] { Parser.parse(List("alphabet = [ #, 0, 1").iterator) }
+    assertThrows[IllegalArgumentException] { Parser.parse(List("alphabet =  #, 0, 1").iterator) }
+    assertThrows[IllegalArgumentException] { Parser.parse(List("alphabet =  #, 0, 1]").iterator) }
+    assertThrows[IllegalArgumentException] { Parser.parse(List("alphabet = ] #, 0, 1 [").iterator) }
+  }
+
+  test("Invalid tape type") {
+    assertThrows[IllegalArgumentException] { Parser.parse(List("alphabet = [ #, 0, 1]", "tapes = [ infty ]", "START:", "# -> #R START", "# -> #R START").iterator) }
+  }
+
+  test("Corrupted rule") {
+    assertThrows[IllegalArgumentException] { Parser.parse(List("alphabet = [ #, 0, 1]", "tapes = [ left ]", "START:", "# -> #R START", "# -> # END").iterator) }
+    assertThrows[IllegalArgumentException] { Parser.parse(List("alphabet = [ #, 0, 1]", "tapes = [ left ]", "START:", "# -> #R START", "#  #R END").iterator) }
+  }
 }

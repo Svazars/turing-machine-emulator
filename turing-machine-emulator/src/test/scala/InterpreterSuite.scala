@@ -2,7 +2,7 @@ package nsu.turing
 
 import TestsCommon._
 import base._
-import interpreter.{Interpreter, OutOfIterations, Stepping}
+import interpreter.{Interpreter, OutOfIterations, Stepping, Success}
 
 import org.scalatest.funsuite.AnyFunSuite
 
@@ -102,11 +102,28 @@ class InterpreterSuite_Stepping extends AnyFunSuite {
 class InterreterSuite_Execution extends AnyFunSuite {
 
   test("Busy beaver 3") {
+    val A = State("A")
+    val B = State("B")
+    val C = State("C")
 
-  }
+    val BB = Program(BINARY_ALPHABET,
+      Rule(A, B, List(l0), List(l1), List(MoveRight)),
+      Rule(A, C, List(l1), List(l1), List(MoveLeft)),
+      Rule(B, A, List(l0), List(l1), List(MoveLeft)),
+      Rule(B, B, List(l1), List(l1), List(MoveRight)),
+      Rule(C, B, List(l0), List(l1), List(MoveLeft)),
+      Rule(C, STOP, List(l1), List(l1), List(MoveRight)),
+    )
 
-  test("Multi-tape addition") {
+    val r = Interpreter.execute(
+      Interpreter.initialContext(BB, A, STOP, InfiniteTape(l0)),
+      20,
+      { _ => }
+    ).asInstanceOf[Success]
 
+    val t = Interpreter.fullTraceOf(r)
+    assert(t.length == 14)
+    assert(PrettyPrint.tapeSegment(r.lastStep.context.tapes.head, Position(-5), Position(5)) == "0|0|1|1|1|1|1|1|0|0|0")
   }
 
   test("Program and tapes have different dimensions") {

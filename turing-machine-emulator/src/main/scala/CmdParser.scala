@@ -19,7 +19,7 @@ object CmdParser {
             args.put(arg, value)
             i = i + 2
           } else {
-            throw new UnsupportedOperationException(s"Expected value for $key argument.")
+            throw new IllegalArgumentException(s"Expected value for $key argument.")
           }
 
         case None => checkOption(key) match {
@@ -27,7 +27,7 @@ object CmdParser {
             ops += o
             i = i + 1
           case None =>
-            throw new UnsupportedOperationException(s"unexpected parameter $key")
+            throw new IllegalArgumentException(s"unexpected parameter $key")
         }
       }
     }

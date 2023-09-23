@@ -2,6 +2,7 @@ package nsu.turing.parser
 
 import nsu.turing.base._
 
+import scala.annotation.tailrec
 import scala.collection.mutable.ArrayBuffer
 import scala.io.Source
 
@@ -41,8 +42,9 @@ object Parser {
     )
 
     val rules = ArrayBuffer[Rule]()
-    var header = data.next
-    do {
+
+    @tailrec
+    def iterateBlocks(header: String, data: Iterator[String]): Unit = {
       val (rhs, nextHeader) = Atoms.parseBlock(header, data)
       for (r <- rhs) {
         val partialRule = Atoms.parsePartialRule(r)
@@ -50,19 +52,20 @@ object Parser {
       }
 
       nextHeader match {
-        case Some(h) => header = h
-        case None => return rules
+        case Some(h) => iterateBlocks(h, data)
+        case _ => // it was the last block, stop
       }
-    } while (true)
+    }
 
-    throw new UnsupportedOperationException("Should not reach here")
+    iterateBlocks(data.next, data)
+    rules
   }
 
   private def requireUnique[T](elements: Iterable[T]): Set[T] = {
     val unique = elements.toSet
     if (elements.size != unique.size) {
       val (duplicate, _) = elements.zipWithIndex.groupMap(_._1)(_._2).find(_._2.size > 1).get
-      throw new UnsupportedOperationException(s"Duplicated $duplicate")
+      throw new IllegalArgumentException(s"Duplicated $duplicate")
     }
     unique
   }
@@ -85,10 +88,10 @@ object Parser {
 
     private def parseArray(rawStr: String): Iterable[String] = {
       (rawStr.indexOf('['), rawStr.indexOf(']')) match {
-        case (-1, _) => throw new UnsupportedOperationException(s"$rawStr is not a valid array: '[' missing")
-        case (_, -1) => throw new UnsupportedOperationException(s"$rawStr is not a valid array: ']' missing")
+        case (-1, _) => throw new IllegalArgumentException(s"$rawStr is not a valid array: '[' missing")
+        case (_, -1) => throw new IllegalArgumentException(s"$rawStr is not a valid array: ']' missing")
         case (l, r) if l < r => rawStr.substring(l + 1, r).split(',').flatMap(trimAndIgnoreEmpty)
-        case _ => throw new UnsupportedOperationException(s"$rawStr is not a valid array")
+        case _ => throw new IllegalArgumentException(s"$rawStr is not a valid array")
       }
     }
 
@@ -103,12 +106,12 @@ object Parser {
       case "right" => RightSidedTape(default)
       case "dual" => InfiniteTape(default)
 
-      case _ => throw new UnsupportedOperationException(s"$str is not a valid tape type")
+      case _ => throw new IllegalArgumentException(s"$str is not a valid tape type")
     }
 
     def parseBlock(header: String, data: Iterator[String]): (List[String], Option[String]) = {
       if (!isBlockStart(header)) {
-        throw new UnsupportedOperationException(s"$header is not a valid block start")
+        throw new IllegalArgumentException(s"$header is not a valid block start")
       }
 
       val rules = ArrayBuffer[String]()
@@ -144,7 +147,7 @@ object Parser {
               PartialRule(readSymbols, writeSymbols, directions, toState)
           }
 
-        case _ => throw new UnsupportedOperationException(s"$rule is not valid rule")
+        case _ => throw new IllegalArgumentException(s"$rule is not valid rule")
       }
     }
 
@@ -152,6 +155,8 @@ object Parser {
       case "R" => MoveRight
       case "L" => MoveLeft
       case "H" => NoMove
+
+      case _ => throw new IllegalArgumentException(s"Unexpected direction <$c>")
     }
   }
 
