@@ -1,8 +1,9 @@
 package nsu.turing
 
-import nsu.turing.TestsCommon.{DEFAULT_SYMBOL, INVERT_PROGRAM}
-import nsu.turing.base.RightSidedTape
-import nsu.turing.parser.Parser
+import TestsCommon.{DEFAULT_SYMBOL, INVERT_PROGRAM}
+import base.RightSidedTape
+import parser.Parser
+
 import org.scalatest.funsuite.AnyFunSuite
 
 class ParserSuite extends AnyFunSuite {

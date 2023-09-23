@@ -46,11 +46,10 @@ object Interpreter {
   }
 
   def initialContext(p: Program, s: State, t: State, tapes: Tape*): ExecutionContext = initialContext(p, s, t, tapes.iterator)
-  def initialContext(p: Program, s: State, t: State, tapes: Iterator[Tape]): ExecutionContext = initialContext(p, s, t, { _ => tapes.next()})
-
-  def initialContext(p: Program, s: State, t: State, tapeGen: Unit => Tape): ExecutionContext = {
+  def initialContext(p: Program, s: State, t: State, tapesI: Iterator[Tape]): ExecutionContext = {
     val dim = p.dimension
-    val tapes = (0 until dim).map(_ => tapeGen()).toList
+    val tapes = tapesI.toList
+    require(p.dimension == tapes.length, s"Program $p uses ${p.dimension}-tape rules but provided ${tapes.length} tapes")
     val positions = (0 until dim).map(_ => Position.ZERO).toList
 
     ExecutionContext(p, Head(s, positions), t, tapes, Option.empty)

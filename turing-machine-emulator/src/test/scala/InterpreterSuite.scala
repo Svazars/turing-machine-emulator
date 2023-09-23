@@ -109,6 +109,16 @@ class InterreterSuite_Execution extends AnyFunSuite {
 
   }
 
+  test("Program and tapes have different dimensions") {
+    assertThrows[IllegalArgumentException] {
+      val p = Program(BINARY_ALPHABET, Rule(START, START, List(DEFAULT_SYMBOL, DEFAULT_SYMBOL), List(DEFAULT_SYMBOL, DEFAULT_SYMBOL), List(NoMove, NoMove)))
+      val rtape = RightSidedTape(DEFAULT_SYMBOL, Map.empty)
+      Interpreter.execute(
+        Interpreter.initialContext(p, START, STOP, rtape), 10, { _ => () }
+      )
+    }
+  }
+
   test("Out of iterations: 0") { assertThrows[IllegalArgumentException] { testOoIN(0) } }
   test("Out of iterations: 1") { assertThrows[IllegalArgumentException] { testOoIN(0) } }
   test("Out of iterations: 3  ") { testOoIN(3) }
