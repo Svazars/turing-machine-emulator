@@ -1,8 +1,5 @@
 package nsu.turing
 
-import base._
-
-
 object PrettyPrint {
 
   def computationState(t: Tape, p: Position): String = {
@@ -23,7 +20,8 @@ object PrettyPrint {
     p1 + p2 + "\n" + spaces(p1.length - 2) + "^"
   }
 
-  def tapeSegment(tape: Tape, fromInclusive: BigInt, toInclusive: BigInt): String = tapeSegment(tape, Position(fromInclusive), Position(toInclusive))
+  def tapeSegment(tape: Tape, fromInclusive: Int, toInclusive: Int): String =
+    tapeSegment(tape, Position(fromInclusive), Position(toInclusive))
 
   def tapeSegment(tape: Tape, fromInclusive: Position, toInclusive: Position): String = {
     require(fromInclusive <= toInclusive)
@@ -31,18 +29,13 @@ object PrettyPrint {
     Position.interval(fromInclusive, toInclusive) map idx2symbol mkString "|"
   }
 
-  def direction(d: Direction): String = d match {
-      case NoMove => "H"
-      case MoveLeft => "L"
-      case MoveRight => "R"
-    }
-
-
   private val comma = ", "
 
+  def alphabet(a: Alphabet): String = a.symbols.toList.sortBy(_.value).mkString(comma)
+
+  def rules(rs: Iterable[Rule]): String = rs.toList.map(_.toString).sorted.mkString(comma)
+
   def rule(r: Rule): String = s"${r.from.name}: ${r.read.map(_.value).mkString(comma)} -> " +
-      s"${r.write.zipWithIndex.map { case (s, i) => s.value + "" + direction(r.move(i)) } mkString comma} ${r.to.name}"
-
-
+      s"${r.write.zipWithIndex.map { case (s, i) => s.value + "" + r.move(i).name } mkString comma} ${r.to.name}"
 
 }

@@ -2,7 +2,6 @@ package nsu.turing
 
 import PrettyPrint.tapeSegment
 import TestsCommon._
-import base._
 
 import org.scalatest.funsuite.AnyFunSuite
 

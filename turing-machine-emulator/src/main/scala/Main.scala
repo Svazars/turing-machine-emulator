@@ -1,133 +1,110 @@
 package nsu.turing
 
-import CmdParser._
-import LoggingLevel.{IMPORTANT, IMPORTANT_NONEWLINE, LoggingLevel, TRACE, VERBOSE}
-import base.State
-import interpreter._
-import parser.{Parser, TuringMachineDescription}
-
 import scala.util.matching.Regex
 
-case class RunDescription(td: TuringMachineDescription, startState: State, terminalState: State, tapeSeparator: String, cellSeparator: Option[String])
+case class RunDescription(
+  td: TuringMachineDescription,
+  startState: State,
+  terminalState: State,
+  tapeSeparator: String,
+  cellSeparator: Option[String]
+)
 
-object LoggingLevel extends Enumeration {
-  type LoggingLevel = Value
-  val IMPORTANT, IMPORTANT_NONEWLINE, TRACE, VERBOSE = Value
+class ConsoleInterpreter(traceEnabled: Boolean, verboseEnabled: Boolean)
+  extends ConsoleOutput(traceEnabled, verboseEnabled)
+  with Interpreter
+
+enum ExitCode(val value: Int) {
+  case Success extends ExitCode(0)
+  case Failure extends ExitCode(1)
 }
 
 object Main {
 
-  def main(args: Array[String]): Unit = {
-    val (o, a) = CmdParser.parseCmd(args)
+  def main(args: Array[String]): Unit =
+    sys.exit(
+      ArgParser.parseCmd(args)
+        .map { config =>
+          doMain(new ConsoleInterpreter(traceEnabled = config.trace, verboseEnabled = config.verbose), config)
+        }
+        .getOrElse(ExitCode.Failure)
+        .value
+    )
 
-    val logger = (s: String, l: LoggingLevel) => {
-      l match {
-        case IMPORTANT => println(s)
-        case IMPORTANT_NONEWLINE => print(s)
-        case TRACE if o.contains(Options.TRACE) => println(s)
-        case VERBOSE if o.contains(Options.VERBOSE)=> println(s)
-        case _ => // ignore
-      }
+  def helpString(): String = ArgParser.help()
+
+  def doMain(interpreter: Interpreter, config: Config): ExitCode = {
+    val programFilePath = config.programPath match {
+      case Some(path) => path
+      case None =>
+        interpreter.logLine(s"Program file not provided. Consider adding ${Config.PROGRAM_OPTION} option.")
+        return ExitCode.Failure
     }
 
-    doMain(logger, o, a)
-  }
+    interpreter.verbose(s"Start state: ${config.startState}")
+    interpreter.verbose(s"Termination state: ${config.terminationState}")
+    interpreter.verbose(s"Program path: $programFilePath")
 
-  def help(): String = {
-    val CMD_SIZE = 15
-    val MAX_LINE_SIZE = 100
+    val description = FileParser.parseProgramFile(programFilePath)
+    interpreter.verbose(s"Parsed program from $programFilePath")
+    interpreter.verbose(s"program: [${description.program}]")
+    interpreter.verbose(s"tapes: [${description.tapes mkString ","}]")
 
-    def formatOptName(o: String): String = o.padTo(CMD_SIZE, " ") mkString ""
-    def format(str: String) = {
-      str
-      // str.split("\n") map {
-      //   _.grouped(MAX_LINE_SIZE).map(_.trim).mkString("\n")
-      // } mkString "\n"
+    val maxIter = config.maxTransitions
+    interpreter.verbose(s"maxIter: $maxIter")
+
+    val tapeSeparator = Regex.quote(config.inputTapeSeparator)
+    interpreter.verbose(s"tape-separator: $tapeSeparator")
+
+    val cellSeparator = config.inputCellSeparator
+    interpreter.verbose(s"cell-separator: $cellSeparator")
+
+    val rdesc = RunDescription(description, config.startState, config.terminationState, tapeSeparator, cellSeparator)
+
+    config.testPath match {
+      case Some(testFile) =>
+        interpreter.verbose(s"Running tests for $programFilePath from $testFile")
+        return TestRunner.runTests(interpreter, testFile, rdesc, maxIter)
+      case _ =>
     }
 
-    (Options.list ++ Arguments.list).map(o => format(formatOptName(o.name) + o.help)) mkString("\n\n")
-  }
-
-  def doMain(output: (String, LoggingLevel.LoggingLevel) => Unit, o: Set[ProgramOption], a: Map[ProgramArg[_], String]): Unit = {
-    def printHelp(): Unit = output(help(), IMPORTANT)
-
-    if (o.contains(Options.HELP)) {
-      printHelp()
-      return
+    interpreter.verbose("Parsing input argument.")
+    val input = config.input match {
+      case Some(value) => value
+      case _ =>
+        interpreter.logLine(s"Cannot run turing machine: input is not provided. Consider adding ${Config.INPUT_OPTION}")
+        return ExitCode.Failure
     }
 
-    if (a.isEmpty) {
-      output("No arguments for emulator provided.\n\n", IMPORTANT)
-      printHelp()
-      return
+    interpreter.verbose(s"Raw input: `$input`")
+    val tapesContent = ArgParser.parseInput(input, tapeSeparator, cellSeparator)
+    val alphabet = description.program.alphabet
+    tapesContent.flatten.find(s => !alphabet.symbols.contains(s)) match {
+      case Some(unexpectedSymbol) =>
+        interpreter.logLine(s"Cannot run turing machine with input $input: $unexpectedSymbol is not compatible with alphabet $alphabet")
+        return ExitCode.Failure
+      case _ =>
     }
 
-    if (!a.contains(Arguments.PROGRAM)) {
-      output(s"Program file not provided. Consider adding ${Arguments.PROGRAM.name} option.", IMPORTANT)
-      return
+    val PRINTABLE_CELL_SEPARATOR = "|"
+    interpreter.verbose(s"Input:")
+    for (tape <- tapesContent) {
+      interpreter.verbose(s"  ${PRINTABLE_CELL_SEPARATOR + (tape mkString PRINTABLE_CELL_SEPARATOR) + PRINTABLE_CELL_SEPARATOR}")
     }
 
-    val startState = Arguments.START_STATE(a.getOrElse(Arguments.START_STATE, DEFAULT_START_STATE))
-    output(s"Start state: $startState", VERBOSE)
-
-    val termState = Arguments.TERMINATION_STATE(a.getOrElse(Arguments.TERMINATION_STATE, DEFAULT_TERMINATION_STATE))
-    output(s"Termination state: $termState", VERBOSE)
-
-    val programFilePath = a(Arguments.PROGRAM)
-    output(s"Program path: $programFilePath", VERBOSE)
-
-    val description = Parser.parse(programFilePath)
-    output(s"Parsed program from $programFilePath", VERBOSE)
-    output(s"program: [${description.program}]", VERBOSE)
-    output(s"tapes: [${description.tapes mkString ","}]", VERBOSE)
-
-    val maxIter = Arguments.MAX_TRANSITIONS(a.getOrElse(Arguments.MAX_TRANSITIONS, DEFAULT_MAX_TRANSITIONS))
-    output(s"maxIter: $maxIter", VERBOSE)
-
-    val tapeSeparator = Regex.quote(a.getOrElse(Arguments.INPUT_TAPE_SEPARATOR, DEFAULT_TAPE_SEPARATOR))
-    output(s"tape-separator: $tapeSeparator", VERBOSE)
-
-    val cellSeparator = a.get(Arguments.INPUT_CELL_SEPARATOR)
-    output(s"cell-separator: $cellSeparator", VERBOSE)
-
-    val rdesc = RunDescription(description, startState, termState, tapeSeparator, cellSeparator)
-
-    if (a.contains(Arguments.TEST)) {
-      val testFile = a(Arguments.TEST)
-      output(s"Running tests for $programFilePath from $testFile", VERBOSE)
-      TestRunner.do_tests(output, testFile, rdesc, maxIter)
-    } else {
-      output("Parsing input argument.", VERBOSE)
-      if (!a.contains(Arguments.INPUT)) {
-        output(s"Cannot run turing machine: input is not provided. Consider adding ${Arguments.INPUT.name}", IMPORTANT)
-        return
-      }
-      val input = a(Arguments.INPUT)
-      output(s"Raw input: `$input`", VERBOSE)
-
-      val tapesContent = processInput(input, tapeSeparator, cellSeparator)
-      val alphabet = description.program.alphabet
-      tapesContent.flatten.toSet.find(s => !alphabet.symbols.contains(s)) match {
-        case Some(unexpectedSymbol) =>
-          output(s"Cannot run turing machine with input $input: $unexpectedSymbol is not compatible with alphabet ${alphabet.symbols.mkString(",")}", IMPORTANT)
-          return
-
-        case _ =>
-      }
-
-      val PRINTABLE_CELL_SEPARATOR = "|"
-      output(s"Input:", VERBOSE)
-      for (tape <- tapesContent) {
-        output(s"  ${PRINTABLE_CELL_SEPARATOR + (tape mkString PRINTABLE_CELL_SEPARATOR) + PRINTABLE_CELL_SEPARATOR}", VERBOSE)
-      }
-
-      val start = Interpreter.initialContext(description.program, startState, termState, Interpreter.tapesWithData(description.tapes, tapesContent))
-      Interpreter.execute(start, maxIter, {s => output(s, TRACE)}) match {
-        case Success(_) => output("Reached terminal state successfully!", IMPORTANT)
-        case OutOfTape(_) => output("Error: out-of-tape access", IMPORTANT)
-        case RuleNotFound(_) => output("Error: rule not found", IMPORTANT)
-        case OutOfIterations(_) => output(s"Error: not finished in $maxIter iterations", IMPORTANT)
-      }
+    val ctx = Interpreter.initialContext(
+      description.program,
+      config.startState,
+      config.terminationState,
+      Interpreter.tapesWithData(description.tapes, tapesContent)
+    )
+    val (message, code) = interpreter.execute(ctx, maxIter) match {
+      case Success(_)         => ("Reached terminal state successfully!", ExitCode.Success)
+      case OutOfTape(_)       => ("Error: out-of-tape access", ExitCode.Failure)
+      case RuleNotFound(_)    => ("Error: rule not found", ExitCode.Failure)
+      case OutOfIterations(_) => (s"Error: not finished in $maxIter iterations", ExitCode.Failure)
     }
+    interpreter.logLine(message)
+    code
   }
 }

@@ -1,40 +1,33 @@
 package nsu.turing
 
-import LoggingLevel.{IMPORTANT, IMPORTANT_NONEWLINE, LoggingLevel, TRACE, VERBOSE}
-import base._
 
 import scala.collection.mutable
 
 object TestsCommon {
 
-  case class TestLogger() {
-    private val buf = mutable.Buffer[(String, LoggingLevel)]()
-    def string(): String = {
+  /** Captures output; diagnostics are toggled like the console implementation. */
+  class TestOutput(traceEnabled: Boolean, verboseEnabled: Boolean) extends Output {
+    private val buf = mutable.Buffer[String]()
 
-      val r = new StringBuilder()
-      for ((s, l) <- buf) {
-        l match {
-          case IMPORTANT => r.append(s + "\n")
-          case IMPORTANT_NONEWLINE => r.append(s)
-          case TRACE => r.append(s + "\n")
-          case VERBOSE => r.append(s + "\n")
-        }
-      }
-      r.toString()
-    }
+    override def logLine(s: String): Unit = buf.append(s + "\n")
+    override def logRaw(s: String): Unit = buf.append(s)
+    override def trace(s: String): Unit = if (traceEnabled) buf.append(s + "\n")
+    override def verbose(s: String): Unit = if (verboseEnabled) buf.append(s + "\n")
 
-    def apply(s: String, l: LoggingLevel) = buf.append((s, l))
+    def string(): String = buf.mkString
   }
 
-  def fullyVerboseLogger(): (TestLogger, (String, LoggingLevel) => Unit) = logger(LoggingLevel.values)
+  class TestInterpreterOutput(traceEnabled: Boolean, verboseEnabled: Boolean)
+    extends TestOutput(traceEnabled, verboseEnabled) with Interpreter
 
-  def logger(allowed: Set[LoggingLevel]): (TestLogger, (String, LoggingLevel) => Unit) = {
-    val logger = TestLogger()
-    val c = (s: String, l: LoggingLevel) => {
-      if (allowed.contains(l)) logger(s, l)
-      ()
-    }
-    (logger, c)
+  def fullyVerboseOutput(): (TestOutput, Interpreter) = {
+    val o = new TestInterpreterOutput(traceEnabled = true, verboseEnabled = true)
+    (o, o)
+  }
+
+  def output(traceEnabled: Boolean, verboseEnabled: Boolean): (TestOutput, Interpreter) = {
+    val o = new TestInterpreterOutput(traceEnabled, verboseEnabled)
+    (o, o)
   }
 
   val DEFAULT_SYMBOL: Symbol = Symbol("#")

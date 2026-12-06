@@ -5,17 +5,13 @@ import org.scalatest.funsuite.AnyFunSuite
 
 object SamplesRunner extends AnyFunSuite {
   def doRun(cmdLine: String, expectedOut: String): Unit = {
-    val (options, args) = CmdParser.parseCmd(cmdLine.split(" "))
-    val (t, c) = TestsCommon.logger(
-      Set(
-        Some(LoggingLevel.IMPORTANT),
-        Some(LoggingLevel.IMPORTANT_NONEWLINE),
-        if (options.contains(Options.TRACE)) Some(LoggingLevel.TRACE) else None,
-        if (options.contains(Options.VERBOSE)) Some(LoggingLevel.VERBOSE) else None,
-      ).flatten
+    val config = ArgParser.parseCmd(cmdLine.split(" ")).get
+    val (t, c) = TestsCommon.output(
+      traceEnabled = config.trace,
+      verboseEnabled = config.verbose
     )
-    Main.doMain(c, options, args)
-    assert(t.string() == expectedOut)
+    Main.doMain(c, config)
+    assert(t.string() == expectedOut): Unit
   }
 }
 
@@ -25,7 +21,7 @@ class SamplesSuite extends AnyFunSuite {
     doRun("--program samples/HelloWorld_1d/hello.tur --input #", "Reached terminal state successfully!\n")
     doRun("--program samples/HelloWorld_1d/hello.tur", "Cannot run turing machine: input is not provided. Consider adding --input\n")
 
-    doRun("--program samples/HelloWorld_1d/hello.tur --input !", "Cannot run turing machine with input !: Symbol(!) is not compatible with alphabet Symbol(world),Symbol(h),Symbol(e),Symbol(o),Symbol(l),Symbol(#)\n")
+    doRun("--program samples/HelloWorld_1d/hello.tur --input !", "Cannot run turing machine with input !: Symbol(!) is not compatible with alphabet Symbol(#), Symbol(e), Symbol(h), Symbol(l), Symbol(o), Symbol(world)\n")
     doRun("--program samples/HelloWorld_1d/hello.tur --input h", "Error: rule not found\n")
   }
 
@@ -94,7 +90,7 @@ class SampleWithTraces extends AnyFunSuite {
         |Reached terminal state successfully!
         |""".stripMargin
 
-    doRun("--program samples/HelloWorld_1d/hello.tur --input # -trace", EXPECTED)
+    doRun("--program samples/HelloWorld_1d/hello.tur --input # --trace", EXPECTED)
   }
 
   test("HelloWorld_2d trace") {
@@ -137,6 +133,6 @@ class SampleWithTraces extends AnyFunSuite {
         |Reached terminal state successfully!
         |""".stripMargin
 
-    doRun("--program samples/HelloWorld_2d/hello.tur --input #|# -trace", EXPECTED)
+    doRun("--program samples/HelloWorld_2d/hello.tur --input #|# --trace", EXPECTED)
   }
 }

@@ -1,12 +1,16 @@
 package nsu.turing
 
 import TestsCommon._
-import base.Position.ZERO
-import base._
 
 import org.scalatest.funsuite.AnyFunSuite
 
 class BaseSuite extends AnyFunSuite {
+
+  private val ZERO = Position.ZERO
+
+  // Beyond Long.MaxValue / Long.MinValue, to prove interval is BigInt-safe.
+  private val big = BigInt(Long.MaxValue) + 1
+  private val small = BigInt(Long.MinValue) - 1
 
   test("Position") {
     assert(Position(0) == ZERO)
@@ -18,6 +22,29 @@ class BaseSuite extends AnyFunSuite {
     assert(Position.max(Position(-15), Position(0), Position(17)) == Position(17))
 
     assert(Position.interval(Position(-2), Position(3)).toList == List(Position(-2), Position(-1), Position(0), Position(1), Position(2), Position(3)))
+  }
+
+  test("Position.interval with values beyond Long range") {
+    assert(Position.interval(Position(big), Position(big + 3)).toList ==
+      List(Position(big), Position(big + 1), Position(big + 2), Position(big + 3)))
+
+    assert(Position.interval(Position(small), Position(small + 2)).toList ==
+      List(Position(small), Position(small + 1), Position(small + 2)))
+
+    // A span wider than Long (or Int) can represent must stay lazy: taking a few
+    // elements must not try to compute the full size.
+    val crossZero = Position.interval(Position(-big), Position(big))
+    assert(crossZero.take(3).toList == List(Position(-big), Position(-big + 1), Position(-big + 2)))
+  }
+
+  test("Position.interval is empty when from > to") {
+    assert(Position.interval(Position(5), Position(3)).isEmpty)
+    assert(Position.interval(Position(big), Position(big - 1)).isEmpty)
+  }
+
+  test("Position.interval with single element") {
+    assert(Position.interval(Position(0), Position(0)).toList == List(Position(0)))
+    assert(Position.interval(Position(big), Position(big)).toList == List(Position(big)))
   }
 
   test("Alphabet") {
@@ -132,9 +159,6 @@ class BaseSuite extends AnyFunSuite {
 
     val r2 = Rule(F, Q, List(a, b), List(b, b), List(MoveLeft, MoveRight))
     assert(r2.dimension == 2)
-
-    val alist = List(a)
-    val r3 = Rule(Q, Q, alist, alist, List(NoMove))
 
     assertThrows[IllegalArgumentException] { Rule(Q, P, List(a), List(a, b), List(NoMove)) }
     assertThrows[IllegalArgumentException] { Rule(Q, P, List(a, b), List(a), List(NoMove)) }

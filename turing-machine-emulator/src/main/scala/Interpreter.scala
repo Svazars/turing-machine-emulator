@@ -1,10 +1,7 @@
 package nsu.turing
-package interpreter
 
-import base._
-
-import nsu.turing.interpreter.ExecutionContext.isOutOfTape
-import nsu.turing.interpreter.Stepping.StepResult
+import ExecutionContext.isOutOfTape
+import Stepping.StepResult
 
 import scala.annotation.tailrec
 import scala.collection.mutable
@@ -33,7 +30,7 @@ object Stepping {
   case class RuleNotFound(context: ExecutionContext) extends StepResult
 }
 
-sealed trait ExecutionResult
+sealed trait ExecutionResult { def lastStep: Stepping.StepResult }
 case class Success(lastStep: Stepping.Terminated) extends ExecutionResult
 case class OutOfTape(lastStep: Stepping.OutOfTape) extends ExecutionResult
 case class RuleNotFound(lastStep: Stepping.RuleNotFound) extends ExecutionResult
@@ -55,9 +52,11 @@ object Interpreter {
     ExecutionContext(p, Head(s, positions), t, tapes, Option.empty)
   }
 
-  def step(context: ExecutionContext): StepResult = step(context, {_ => })
+}
 
-  def step(context: ExecutionContext, progressLog: String => Unit): StepResult = {
+trait Interpreter extends Output {
+
+  def step(context: ExecutionContext): StepResult = {
     val (state, positions, tapes, program, terminalState) = (context.head.currentState, context.head.positions, context.tapes, context.program, context.terminalState)
     assert(state != terminalState)
 
@@ -78,8 +77,8 @@ object Interpreter {
           case (direction, oldPosition) => direction.computePosition(oldPosition)
         }
 
-        progressLog(rule.toString)
-        logState(newTapes, newPositions, progressLog)
+        trace(rule.toString)
+        trace(newTapes, newPositions)
 
         if (isOutOfTape(newPositions, newTapes)) {
           assert(isOutOfTape(newPositions, tapes)) // paranoia: out-of-tape property should be the same on every iteration (do not allow rules that change left-infinite tape to right-infinite)
@@ -106,14 +105,8 @@ object Interpreter {
   }
 
   def fullTraceOf(result: ExecutionResult): List[ExecutionContext] = {
-    val s = result match {
-      case Success(s) => s
-      case OutOfTape(s) => s
-      case RuleNotFound(s) => s
-      case OutOfIterations(s) => s
-    }
     val stack = mutable.Stack[ExecutionContext]()
-    traceOf(s.context, stack)
+    traceOf(result.lastStep.context, stack)
     stack.toList
   }
 
@@ -126,30 +119,30 @@ object Interpreter {
     }
   }
 
-  private def logState(e: ExecutionContext, progressLog: String => Unit): Unit = logState(e.tapes, e.head.positions, progressLog)
+  private def trace(e: ExecutionContext): Unit = trace(e.tapes, e.head.positions)
 
-  private def logState(ts: List[Tape], ps: List[Position], progressLog: String => Unit): Unit = ts.zip(ps).foreach {
-    case (t, p) => progressLog(PrettyPrint.computationState(t, p))
+  private def trace(ts: List[Tape], ps: List[Position]): Unit = ts.zip(ps).foreach {
+    case (t, p) => trace(PrettyPrint.computationState(t, p))
   }
 
-  def execute(startContext: ExecutionContext, maxTraceLength: Int, progressLog: String => Unit): ExecutionResult = {
+  def execute(startContext: ExecutionContext, maxTraceLength: Int): ExecutionResult = {
     require(maxTraceLength >= 2)
-    progressLog(s"Start execution from state: ${startContext.head.currentState.name}")
-    logState(startContext, progressLog)
-    executeImpl(startContext, 1, maxTraceLength, progressLog)
+    trace(s"Start execution from state: ${startContext.head.currentState.name}")
+    trace(startContext)
+    executeImpl(startContext, 1, maxTraceLength)
   }
 
   @tailrec
-  private def executeImpl(startContext: ExecutionContext, currentIter: Int, maxIter: Int, progressLog: String => Unit): ExecutionResult = {
+  private def executeImpl(startContext: ExecutionContext, currentIter: Int, maxIter: Int): ExecutionResult = {
     require(maxIter >= 1)
     require((1 <= currentIter) && (currentIter <= maxIter))
 
-    step(startContext, progressLog) match {
+    step(startContext) match {
       case s @ Stepping.Success(rule, context) =>
         if (currentIter == maxIter - 1) {
           OutOfIterations(s)
         } else {
-          executeImpl(context, currentIter + 1, maxIter, progressLog)
+          executeImpl(context, currentIter + 1, maxIter)
         }
 
       case t: Stepping.Terminated => Success(t)

@@ -1,90 +1,131 @@
 package nsu.turing
 
-import CmdParser.processInput
-import base._
-import interpreter._
-import parser.Parser
+import ArgParser.parseInput
 
 import scala.io.Source
+import scala.util.Using
 
 object TestRunner {
 
-  def do_tests(output: (String, LoggingLevel.LoggingLevel) => Unit, testFile: String, desc: RunDescription, maxIter: Int): Unit = {
-    val testContent = Parser.parseTestFile(Source.fromFile(testFile).getLines())
+  private val ERROR_MARKER = "ERROR"
 
-    output(s"Running ${testContent.size} tests:", LoggingLevel.IMPORTANT)
-    for (((n, i, o), testId) <- testContent.zipWithIndex) {
-      output(s"  ${testId + 1} / ${testContent.size}: $n ...", LoggingLevel.IMPORTANT_NONEWLINE)
-      val expected = o match {
-        case "ERROR" => None
-        case _ => Some(processInput(o, desc.tapeSeparator, desc.cellSeparator))
-      }
-      val input = processInput(i, desc.tapeSeparator, desc.cellSeparator)
+  private sealed trait TestResult
+  private case class Passed(iterations: Int) extends TestResult
+  private case class Failed(message: String, trace: List[ExecutionContext]) extends TestResult
 
-      runTest(output, desc, maxIter, input, expected) match {
-        case Left(its) => output(s"success in $its iterations.", LoggingLevel.IMPORTANT)
-        case Right((msg, trace)) => output("failed!", LoggingLevel.IMPORTANT)
-          output("Failure: " + msg, LoggingLevel.IMPORTANT)
-          output("Error trace:", LoggingLevel.IMPORTANT)
-          output("============", LoggingLevel.IMPORTANT)
-          trace foreach { tr =>
-            output("", LoggingLevel.IMPORTANT)
-            tr.tapes.zip(tr.head.positions).foreach { case (tape, pos) =>
-              output(PrettyPrint.computationState(tape, pos), LoggingLevel.IMPORTANT)
-            }
-          }
-
-          output("============", LoggingLevel.IMPORTANT)
-          return
-      }
-    }
+  private case class TestCase(name: String, input: Array[List[Symbol]], expected: Option[Array[List[Symbol]]]) {
+    def validateDimensions(programTapes: Int): Option[String] =
+      Option
+        .when(input.length != programTapes)(
+          s"Test $name defines ${input.length} tapes for input, but the program uses $programTapes")
+        .orElse(expected.collect {
+          case data if data.length != programTapes =>
+            s"Test $name defines ${data.length} tapes for output, but the program uses $programTapes"
+        })
   }
 
-  def runTest(output: (String, LoggingLevel.LoggingLevel) => Unit, desc: RunDescription, maxIter: Int, input: Array[List[Symbol]], expected: Option[Array[List[Symbol]]]): Either[Int, (String, List[ExecutionContext])] = {
-
-    def compare(tape: Tape, output: List[Symbol]): Boolean = {
-      val ds = tape.defaultSymbol
-      for (p <- Position.interval(tape.leftmostUsed(), tape.rightmostUsed())) {
-        if ((p < Position.ZERO) || (p >= Position(output.length))) {
-          if (tape.read(p) != ds) {
-            return false
-          }
-        } else {
-          if (tape.read(p) != output(p.offs.toInt)) {
-            return false
-          }
-        }
+  def runTests(interpreter: Interpreter, testFile: String, desc: RunDescription, maxIter: Int): ExitCode = {
+    val tests = Using.resource(Source.fromFile(testFile)) { source =>
+      FileParser.parseTestFile(source.getLines()).map { test =>
+        TestCase(
+          test.name,
+          parseInput(test.input, desc.tapeSeparator, desc.cellSeparator),
+          Option.when(test.expected != ERROR_MARKER)(parseInput(test.expected, desc.tapeSeparator, desc.cellSeparator))
+        )
       }
-      true
+    }
+    val total = tests.size
+    val programTapes = desc.td.tapes.length
+
+    if (tests.isEmpty) {
+      interpreter.logLine(s"Cannot run tests: $testFile does not contain any tests")
+      return ExitCode.Failure
     }
 
-    val emulation = Interpreter.execute(
-      Interpreter.initialContext(desc.td.program, desc.startState, desc.terminalState, Interpreter.tapesWithData(desc.td.tapes, input)),
-      maxIter,
-      { s => output(s, LoggingLevel.TRACE) }
+    tests.iterator.flatMap(_.validateDimensions(programTapes)).nextOption() match {
+      case Some(reason) =>
+        interpreter.logLine(s"Cannot run tests: $reason")
+        return ExitCode.Failure
+
+      case None =>
+    }
+
+    interpreter.logLine(s"Running $total tests:")
+    val allPassed = tests.zipWithIndex.forall { case (test, idx) =>
+      interpreter.logRaw(s"  ${idx + 1} / $total: ${test.name} ...")
+      runTest(interpreter, desc, maxIter, test.input, test.expected) match {
+        case Passed(iterations) =>
+          interpreter.logLine(s"success in $iterations iterations.")
+          true
+
+        case failure: Failed =>
+          interpreter.logLine("failed!")
+          interpreter.logLine("Failure: " + failure.message)
+          interpreter.logLine("Error trace:")
+          interpreter.logLine("============")
+          failure.trace foreach { tr =>
+            interpreter.logLine("")
+            tr.tapes.zip(tr.head.positions).foreach { case (tape, pos) =>
+              interpreter.logLine(PrettyPrint.computationState(tape, pos))
+            }
+          }
+          interpreter.logLine("============")
+          false
+      }
+    }
+
+    if (allPassed) ExitCode.Success else ExitCode.Failure
+  }
+
+  private def runTest(
+    interpreter: Interpreter,
+    desc: RunDescription,
+    maxIter: Int,
+    input: Array[List[Symbol]],
+    expected: Option[Array[List[Symbol]]]
+  ): TestResult = {
+    def matches(tape: Tape, expectedData: List[Symbol]): Boolean =
+      Position.interval(tape.leftmostUsed(), tape.rightmostUsed()).forall { p =>
+        val idx = p.offs
+        val expected = Option
+            .when(idx.isValidInt)(idx.toInt)
+            .flatMap(expectedData.lift)
+            .getOrElse(tape.defaultSymbol)
+        tape.read(p) == expected
+      }
+
+    val emulation = interpreter.execute(
+      Interpreter.initialContext(
+        desc.td.program,
+        desc.startState,
+        desc.terminalState,
+        Interpreter.tapesWithData(desc.td.tapes, input)
+      ),
+      maxIter
     )
 
-    val trace = Interpreter.fullTraceOf(emulation)
+    val trace = interpreter.fullTraceOf(emulation)
     emulation match {
       case Success(s) =>
         expected match {
-          case Some(expectedData) =>
-            if (s.context.tapes.zip(expectedData).forall { case (t, d) => compare(t, d) }) {
-              Left(trace.length)
-            } else {
-              Right(("Actual output differs from expected", trace))
-            }
+          case Some(expectedData) if s.context.tapes.zip(expectedData).forall { case (t, d) => matches(t, d) } =>
+            Passed(trace.length)
 
-          case None => Right(("Reached termination state while expected ERROR.", trace))
+          case Some(_) =>
+            Failed("Actual output differs from expected", trace)
+
+          case None =>
+            Failed("Reached termination state while expected ERROR.", trace)
         }
 
-      case OutOfIterations(s) =>
-        Right((s"Performed ${trace.length} transitions and not reached termination or error state. Maybe you should increase ${Arguments.MAX_TRANSITIONS.name}?", trace))
+      case OutOfIterations(_) =>
+        Failed(s"Performed ${trace.length} transitions and not reached termination or error state. Maybe you should increase ${Config.MAX_TRANSITIONS_OPTION}?", trace)
 
-      case err => expected match {
-        case Some(e) => Right((s"Encountered error $err while expected to finish test", trace))
-        case _ => Left(trace.length)
-      }
+      case err @ (OutOfTape(_) | RuleNotFound(_)) =>
+        expected match {
+          case None => Passed(trace.length)
+          case Some(_) => Failed(s"Encountered error $err while expected to finish test", trace)
+        }
     }
   }
 }
