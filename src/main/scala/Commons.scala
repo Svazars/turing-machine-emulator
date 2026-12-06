@@ -11,18 +11,24 @@ case class Alphabet(symbols: immutable.Set[Symbol], defaultSymbol: Symbol) {
 }
 object Alphabet { def apply(defaultSymbol: Symbol, restSymbols: Symbol*): Alphabet = Alphabet(restSymbols.appended(defaultSymbol).toSet, defaultSymbol) }
 
-case class Position(offs: BigInt) extends AnyVal with Ordered[Position] {
-  override def compare(that: Position): Int = this.offs.compare(that.offs)
+case class Position(offs: Long) extends AnyVal with Ordered[Position] {
+  override def compare(that: Position): Int = java.lang.Long.compare(this.offs, that.offs)
+
+  def inc: Position = Position(Math.addExact(offs, 1L))
+  def dec: Position = Position(Math.subtractExact(offs, 1L))
+  def shifted(delta: Int): Position = Position(Math.addExact(offs, delta.toLong))
 }
 
 object Position {
   val ZERO: Position = Position(0)
 
+  def apply(value: Int): Position = new Position(value.toLong)
+
   def min(xs: Position*): Position = xs.min
   def max(xs: Position*): Position = xs.max
 
   def interval(fromInclusive: Position, toInclusive: Position): Iterator[Position] =
-    Iterator.iterate(fromInclusive)(p => Position(p.offs + 1)).takeWhile(_ <= toInclusive)
+    Iterator.iterate(fromInclusive)(_.inc).takeWhile(_ <= toInclusive)
 }
 
 case class Head(currentState: State, positions: List[Position])
@@ -78,8 +84,8 @@ object LeftSidedTape {
 }
 
 sealed abstract class Direction(val name: String) {     def computePosition(p: Position): Position }
-case object MoveRight extends Direction("R") { override def computePosition(p: Position): Position = Position(p.offs + 1) }
-case object MoveLeft extends Direction("L")  { override def computePosition(p: Position): Position = Position(p.offs - 1) }
+case object MoveRight extends Direction("R") { override def computePosition(p: Position): Position = p.inc }
+case object MoveLeft extends Direction("L")  { override def computePosition(p: Position): Position = p.dec }
 case object NoMove extends Direction("H")    { override def computePosition(p: Position): Position = p }
 
 case class Rule(from: State, to: State, read: List[Symbol], write: List[Symbol], move: List[Direction]) {

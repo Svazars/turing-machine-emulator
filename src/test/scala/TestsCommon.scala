@@ -35,9 +35,9 @@ object TestsCommon {
   val l1: Symbol = Symbol("1")
   val BINARY_ALPHABET: Alphabet = Alphabet(Set(l0, l1, DEFAULT_SYMBOL), DEFAULT_SYMBOL)
 
-  val VERY_LARGE_INT: BigInt = BigInt(1_000_000_000L) * BigInt(1_000_000_000L) * BigInt(1_000_000_000L)
+  val VERY_LARGE_INT: Long = 1_000_000_000_000L
   val FAR_RIGHT: Position = Position(VERY_LARGE_INT)
-  val FAR_LEFT: Position = Position(-1 * VERY_LARGE_INT)
+  val FAR_LEFT: Position = Position(-VERY_LARGE_INT)
 
   val f: Symbol = Symbol("#")
   val a: Symbol = Symbol("a")

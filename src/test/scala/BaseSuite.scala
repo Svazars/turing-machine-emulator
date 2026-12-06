@@ -8,9 +8,9 @@ class BaseSuite extends AnyFunSuite {
 
   private val ZERO = Position.ZERO
 
-  // Beyond Long.MaxValue / Long.MinValue, to prove interval is BigInt-safe.
-  private val big = BigInt(Long.MaxValue) + 1
-  private val small = BigInt(Long.MinValue) - 1
+  // Beyond Int range, to prove interval is Long-safe.
+  private val big = Int.MaxValue.toLong + 1
+  private val small = Int.MinValue.toLong - 1
 
   test("Position") {
     assert(Position(0) == ZERO)
@@ -18,20 +18,26 @@ class BaseSuite extends AnyFunSuite {
     assert(Position(10) < Position(10_000))
     assert(FAR_LEFT < FAR_RIGHT)
 
+    assert(Position(3L) == Position(3))
+    assert(Position(7).inc == Position(8))
+    assert(Position(8).dec == Position(7))
+    assert(Position(0).dec == Position(-1))
+    assert(Position(0).inc.shifted(5).dec == Position(5))
+
     assert(Position.min(Position(-5), Position(0), Position(7)) == Position(-5))
     assert(Position.max(Position(-15), Position(0), Position(17)) == Position(17))
 
     assert(Position.interval(Position(-2), Position(3)).toList == List(Position(-2), Position(-1), Position(0), Position(1), Position(2), Position(3)))
   }
 
-  test("Position.interval with values beyond Long range") {
+  test("Position.interval with values beyond Int range") {
     assert(Position.interval(Position(big), Position(big + 3)).toList ==
       List(Position(big), Position(big + 1), Position(big + 2), Position(big + 3)))
 
     assert(Position.interval(Position(small), Position(small + 2)).toList ==
       List(Position(small), Position(small + 1), Position(small + 2)))
 
-    // A span wider than Long (or Int) can represent must stay lazy: taking a few
+    // A span wider than Int can represent must stay lazy: taking a few
     // elements must not try to compute the full size.
     val crossZero = Position.interval(Position(-big), Position(big))
     assert(crossZero.take(3).toList == List(Position(-big), Position(-big + 1), Position(-big + 2)))
@@ -45,6 +51,21 @@ class BaseSuite extends AnyFunSuite {
   test("Position.interval with single element") {
     assert(Position.interval(Position(0), Position(0)).toList == List(Position(0)))
     assert(Position.interval(Position(big), Position(big)).toList == List(Position(big)))
+  }
+
+  test("Position arithmetic guards against Long overflow") {
+    assertThrows[ArithmeticException] { Position(Long.MaxValue).inc }
+    assertThrows[ArithmeticException] { Position(Long.MinValue).dec }
+    assertThrows[ArithmeticException] { Position(Long.MaxValue).shifted(1) }
+    assertThrows[ArithmeticException] { Position(Long.MinValue).shifted(-1) }
+    assertThrows[ArithmeticException] { Position(Long.MaxValue).shifted(Int.MaxValue) }
+    assertThrows[ArithmeticException] { Position(Long.MaxValue - 1).shifted(2) }
+    assertThrows[ArithmeticException] { Position(Long.MinValue + 1).shifted(-2) }
+
+    // The last reachable value stays representable.
+    assert(Position(Long.MaxValue - 1).inc == Position(Long.MaxValue))
+    assert(Position(Long.MinValue + 1).dec == Position(Long.MinValue))
+    assert(Position(Long.MaxValue - 5).shifted(5) == Position(Long.MaxValue))
   }
 
   test("Alphabet") {
@@ -79,8 +100,8 @@ class BaseSuite extends AnyFunSuite {
     val L2 = L.withModifiedMemory(FAR_LEFT, l0)
     assert(L2.read(ZERO) == DEFAULT_SYMBOL)
     assert(L2.read(FAR_LEFT) == l0)
-    assert(L2.read(Position(FAR_LEFT.offs + 1)) == DEFAULT_SYMBOL)
-    assert(L2.read(Position(FAR_LEFT.offs - 1)) == DEFAULT_SYMBOL)
+    assert(L2.read(FAR_LEFT.inc) == DEFAULT_SYMBOL)
+    assert(L2.read(FAR_LEFT.dec) == DEFAULT_SYMBOL)
 
     assert(L2.leftmostUsed() == FAR_LEFT)
     assert(L2.rightmostUsed() == ZERO)
@@ -109,8 +130,8 @@ class BaseSuite extends AnyFunSuite {
     val R2 = R.withModifiedMemory(FAR_RIGHT, l1)
     assert(R2.read(ZERO) == DEFAULT_SYMBOL)
     assert(R2.read(FAR_RIGHT) == l1)
-    assert(R2.read(Position(FAR_RIGHT.offs + 1)) == DEFAULT_SYMBOL)
-    assert(R2.read(Position(FAR_RIGHT.offs - 1)) == DEFAULT_SYMBOL)
+    assert(R2.read(FAR_RIGHT.inc) == DEFAULT_SYMBOL)
+    assert(R2.read(FAR_RIGHT.dec) == DEFAULT_SYMBOL)
 
     assert(R2.leftmostUsed() == ZERO)
     assert(R2.rightmostUsed() == FAR_RIGHT)
@@ -142,12 +163,12 @@ class BaseSuite extends AnyFunSuite {
 
     assert(D2.read(ZERO) == DEFAULT_SYMBOL)
     assert(D2.read(FAR_LEFT) == l0)
-    assert(D2.read(Position(FAR_LEFT.offs - 1)) == DEFAULT_SYMBOL)
-    assert(D2.read(Position(FAR_LEFT.offs + 1)) == DEFAULT_SYMBOL)
+    assert(D2.read(FAR_LEFT.dec) == DEFAULT_SYMBOL)
+    assert(D2.read(FAR_LEFT.inc) == DEFAULT_SYMBOL)
 
     assert(D2.read(FAR_RIGHT) == l1)
-    assert(D2.read(Position(FAR_RIGHT.offs + 1)) == DEFAULT_SYMBOL)
-    assert(D2.read(Position(FAR_RIGHT.offs - 1)) == DEFAULT_SYMBOL)
+    assert(D2.read(FAR_RIGHT.inc) == DEFAULT_SYMBOL)
+    assert(D2.read(FAR_RIGHT.dec) == DEFAULT_SYMBOL)
 
     assert(D2.leftmostUsed() == FAR_LEFT)
     assert(D2.rightmostUsed() == FAR_RIGHT)

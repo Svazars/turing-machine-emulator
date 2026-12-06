@@ -11,11 +11,11 @@ object PrettyPrint {
       case InfiniteTape(_, _) => (t.leftmostUsed(), t.rightmostUsed())
     }
 
-    val leftBorder = Position.min(Position(lb.offs - 1), Position(p.offs - 20))
-    val rightBorder = Position.max(Position(rb.offs + 1), Position(p.offs + 20))
+    val leftBorder = Position.min(lb.dec, p.shifted(-20))
+    val rightBorder = Position.max(rb.inc, p.shifted(20))
 
     val p1 = tapeSegment(t, leftBorder, p) + "|"
-    val p2 = tapeSegment(t, Position(p.offs + 1), rightBorder).stripSuffix(" ")
+    val p2 = tapeSegment(t, p.inc, rightBorder).stripSuffix(" ")
 
     p1 + p2 + "\n" + spaces(p1.length - 2) + "^"
   }
