@@ -1,0 +1,16 @@
+# sbt / Scala build output
+target/
+project/project/
+project/target/
+.bsp/
+.bloop/
+.metals/
+.scala-build/
+
+# Compiled artifacts
+*.class
+*.tasty
+*.jar
+
+# VS Code (local workspace settings)
+.vscode/
