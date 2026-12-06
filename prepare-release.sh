@@ -7,6 +7,10 @@ VERSION=$(sed -n 's|^ThisBuild / version := "\(.*\)"$|\1|p' build.sbt)
 
 echo "VERSION=$VERSION"
 
+# Build and test from a clean state so that the packaged jar is never stale
+# and never coverage-instrumented.
+sbt -batch "clean; compile; test"
+
 export TARGET_DIR=turing-machine-emulator-$VERSION
 rm -rf $TARGET_DIR
 mkdir $TARGET_DIR
