@@ -6,7 +6,7 @@ import org.scalatest.funsuite.AnyFunSuite
 
 class InterpreterSuite_Stepping extends AnyFunSuite {
 
-  private val interpreter = new TestInterpreterOutput(traceEnabled = false, verboseEnabled = false)
+  private val interpreter = new TestInterpreterOutput(trace = false, verbose = false)
 
   test("Always left on right-infinite tape") {
     val e1 = Interpreter.initialContext(ALWAYS_LEFT_PROGRAM, START, STOP, RightSidedTape(DEFAULT_SYMBOL))
@@ -101,7 +101,7 @@ class InterpreterSuite_Stepping extends AnyFunSuite {
 
 class InterreterSuite_Execution extends AnyFunSuite {
 
-  private val interpreter = new TestInterpreterOutput(traceEnabled = false, verboseEnabled = false)
+  private val interpreter = new TestInterpreterOutput(trace = false, verbose = false)
 
   test("Busy beaver 3") {
     val A = State("A")

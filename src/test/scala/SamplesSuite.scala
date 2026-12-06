@@ -6,10 +6,7 @@ import org.scalatest.funsuite.AnyFunSuite
 object SamplesRunner extends AnyFunSuite {
   def doRun(cmdLine: String, expectedOut: String): Unit = {
     val config = ArgParser.parseCmd(cmdLine.split(" ")).get
-    val (t, c) = TestsCommon.output(
-      traceEnabled = config.trace,
-      verboseEnabled = config.verbose
-    )
+    val (t, c) = TestsCommon.output(trace = config.trace, verbose = config.verbose)
     Main.doMain(c, config)
     assert(t.string() == expectedOut): Unit
   }

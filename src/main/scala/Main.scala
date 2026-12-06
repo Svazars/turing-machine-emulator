@@ -1,5 +1,7 @@
 package nsu.turing
 
+import scala.io.Source
+import scala.util.Using
 import scala.util.matching.Regex
 
 case class RunDescription(
@@ -10,8 +12,8 @@ case class RunDescription(
   cellSeparator: Option[String]
 )
 
-class ConsoleInterpreter(traceEnabled: Boolean, verboseEnabled: Boolean)
-  extends ConsoleOutput(traceEnabled, verboseEnabled)
+class ConsoleInterpreter(trace: Boolean, verbose: Boolean)
+  extends ConsoleOutput(trace, verbose)
   with Interpreter
 
 enum ExitCode(val value: Int) {
@@ -25,13 +27,16 @@ object Main {
     sys.exit(
       ArgParser.parseCmd(args)
         .map { config =>
-          doMain(new ConsoleInterpreter(traceEnabled = config.trace, verboseEnabled = config.verbose), config)
+          doMain(new ConsoleInterpreter(config.trace, config.verbose), config)
         }
         .getOrElse(ExitCode.Failure)
         .value
     )
 
   def helpString(): String = ArgParser.help()
+
+  private def load[A](filePath: String)(parse: Iterator[String] => A): A =
+    Using.resource(Source.fromFile(filePath))(source => parse(source.getLines()))
 
   def doMain(interpreter: Interpreter, config: Config): ExitCode = {
     val programFilePath = config.programPath match {
@@ -41,34 +46,35 @@ object Main {
         return ExitCode.Failure
     }
 
-    interpreter.verbose(s"Start state: ${config.startState}")
-    interpreter.verbose(s"Termination state: ${config.terminationState}")
-    interpreter.verbose(s"Program path: $programFilePath")
+    interpreter.verboseLog(s"Start state: ${config.startState}")
+    interpreter.verboseLog(s"Termination state: ${config.terminationState}")
+    interpreter.verboseLog(s"Program path: $programFilePath")
 
-    val description = FileParser.parseProgramFile(programFilePath)
-    interpreter.verbose(s"Parsed program from $programFilePath")
-    interpreter.verbose(s"program: [${description.program}]")
-    interpreter.verbose(s"tapes: [${description.tapes mkString ","}]")
+    val description = load(programFilePath)(FileParser.parseProgram)
+    interpreter.verboseLog(s"Parsed program from $programFilePath")
+    interpreter.verboseLog(s"program: [${description.program}]")
+    interpreter.verboseLog(s"tapes: [${description.tapes mkString ","}]")
 
     val maxIter = config.maxTransitions
-    interpreter.verbose(s"maxIter: $maxIter")
+    interpreter.verboseLog(s"maxIter: $maxIter")
 
     val tapeSeparator = Regex.quote(config.inputTapeSeparator)
-    interpreter.verbose(s"tape-separator: $tapeSeparator")
+    interpreter.verboseLog(s"tape-separator: $tapeSeparator")
 
     val cellSeparator = config.inputCellSeparator
-    interpreter.verbose(s"cell-separator: $cellSeparator")
+    interpreter.verboseLog(s"cell-separator: $cellSeparator")
 
     val rdesc = RunDescription(description, config.startState, config.terminationState, tapeSeparator, cellSeparator)
 
     config.testPath match {
       case Some(testFile) =>
-        interpreter.verbose(s"Running tests for $programFilePath from $testFile")
-        return TestRunner.runTests(interpreter, testFile, rdesc, maxIter)
+        interpreter.verboseLog(s"Running tests for $programFilePath from $testFile")
+        val tests = load(testFile)(FileParser.parseTestCases(tapeSeparator, cellSeparator, _))
+        return TestRunner.runTests(interpreter, tests, rdesc, maxIter)
       case _ =>
     }
 
-    interpreter.verbose("Parsing input argument.")
+    interpreter.verboseLog("Parsing input argument.")
     val input = config.input match {
       case Some(value) => value
       case _ =>
@@ -76,7 +82,7 @@ object Main {
         return ExitCode.Failure
     }
 
-    interpreter.verbose(s"Raw input: `$input`")
+    interpreter.verboseLog(s"Raw input: `$input`")
     val tapesContent = ArgParser.parseInput(input, tapeSeparator, cellSeparator)
     val alphabet = description.program.alphabet
     tapesContent.flatten.find(s => !alphabet.symbols.contains(s)) match {
@@ -87,9 +93,9 @@ object Main {
     }
 
     val PRINTABLE_CELL_SEPARATOR = "|"
-    interpreter.verbose(s"Input:")
+    interpreter.verboseLog(s"Input:")
     for (tape <- tapesContent) {
-      interpreter.verbose(s"  ${PRINTABLE_CELL_SEPARATOR + (tape mkString PRINTABLE_CELL_SEPARATOR) + PRINTABLE_CELL_SEPARATOR}")
+      interpreter.verboseLog(s"  ${PRINTABLE_CELL_SEPARATOR + (tape mkString PRINTABLE_CELL_SEPARATOR) + PRINTABLE_CELL_SEPARATOR}")
     }
 
     val ctx = Interpreter.initialContext(

@@ -1,32 +1,33 @@
 package nsu.turing
 
 
+import scala.annotation.unused
 import scala.collection.mutable
 
 object TestsCommon {
 
+  /** Returns `value` unchanged, labelling it with the test-file line it stands for. */
+  def description[A](@unused label: String, value: A): A = value
+
   /** Captures output; diagnostics are toggled like the console implementation. */
-  class TestOutput(traceEnabled: Boolean, verboseEnabled: Boolean) extends Output {
+  class TestOutput(val trace: Boolean, val verbose: Boolean) extends Output {
     private val buf = mutable.Buffer[String]()
 
-    override def logLine(s: String): Unit = buf.append(s + "\n")
     override def logRaw(s: String): Unit = buf.append(s)
-    override def trace(s: String): Unit = if (traceEnabled) buf.append(s + "\n")
-    override def verbose(s: String): Unit = if (verboseEnabled) buf.append(s + "\n")
 
     def string(): String = buf.mkString
   }
 
-  class TestInterpreterOutput(traceEnabled: Boolean, verboseEnabled: Boolean)
-    extends TestOutput(traceEnabled, verboseEnabled) with Interpreter
+  class TestInterpreterOutput(trace: Boolean, verbose: Boolean)
+    extends TestOutput(trace, verbose) with Interpreter
 
   def fullyVerboseOutput(): (TestOutput, Interpreter) = {
-    val o = new TestInterpreterOutput(traceEnabled = true, verboseEnabled = true)
+    val o = new TestInterpreterOutput(trace = true, verbose = true)
     (o, o)
   }
 
-  def output(traceEnabled: Boolean, verboseEnabled: Boolean): (TestOutput, Interpreter) = {
-    val o = new TestInterpreterOutput(traceEnabled, verboseEnabled)
+  def output(trace: Boolean, verbose: Boolean): (TestOutput, Interpreter) = {
+    val o = new TestInterpreterOutput(trace, verbose)
     (o, o)
   }
 

@@ -114,15 +114,15 @@ case class Program(alphabet: Alphabet, rules: immutable.Set[Rule]) {
 
   private val searchMap = Program.buildSearchMap(rules)
 
-  def findRule(currentState: State, currentSymbols: Seq[Symbol]): Option[Rule] = searchMap.get((currentState, currentSymbols))
+  def findRule(currentState: State, currentSymbols: List[Symbol]): Option[Rule] = searchMap.get((currentState, currentSymbols))
 }
 
 object Program {
 
   def apply(alphabet: Alphabet, rules: Rule*): Program = Program(alphabet, rules.toSet)
 
-  private def buildSearchMap(rules: immutable.Set[Rule]): immutable.Map[(State, Seq[Symbol]), Rule] =
-    rules.foldLeft(Map.empty[(State, Seq[Symbol]), Rule]) { case (acc, r) =>
+  private def buildSearchMap(rules: immutable.Set[Rule]): immutable.Map[(State, List[Symbol]), Rule] =
+    rules.foldLeft(Map.empty[(State, List[Symbol]), Rule]) { case (acc, r) =>
       val key = (r.from, r.read)
       if (acc.contains(key)) throw new IllegalArgumentException(s"Conflicting rules: $r and ${acc(key)}")
       acc + (key -> r)

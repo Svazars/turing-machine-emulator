@@ -46,8 +46,8 @@ object ArgParser {
   def help(): String = OParser.usage(parser)
 
   /** Decodes an `--input`/test value into per-tape symbol lists. */
-  def parseInput(raw: String, tapeSeparator: String, cellSeparator: Option[String]): Array[List[Symbol]] =
-    raw.split(tapeSeparator) map { arr =>
+  def parseInput(raw: String, tapeSeparator: String, cellSeparator: Option[String]): List[List[Symbol]] =
+    raw.split(tapeSeparator).toList map { arr =>
       (cellSeparator match {
         case Some(s) => arr.split(s)
         case None => arr.toCharArray.map(_.toString)

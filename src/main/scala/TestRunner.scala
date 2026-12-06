@@ -1,44 +1,22 @@
 package nsu.turing
 
-import ArgParser.parseInput
-
-import scala.io.Source
-import scala.util.Using
-
 object TestRunner {
-
-  private val ERROR_MARKER = "ERROR"
 
   private sealed trait TestResult
   private case class Passed(iterations: Int) extends TestResult
   private case class Failed(message: String, trace: List[ExecutionContext]) extends TestResult
 
-  private case class TestCase(name: String, input: Array[List[Symbol]], expected: Option[Array[List[Symbol]]]) {
-    def validateDimensions(programTapes: Int): Option[String] =
-      Option
-        .when(input.length != programTapes)(
-          s"Test $name defines ${input.length} tapes for input, but the program uses $programTapes")
-        .orElse(expected.collect {
-          case data if data.length != programTapes =>
-            s"Test $name defines ${data.length} tapes for output, but the program uses $programTapes"
-        })
-  }
-
-  def runTests(interpreter: Interpreter, testFile: String, desc: RunDescription, maxIter: Int): ExitCode = {
-    val tests = Using.resource(Source.fromFile(testFile)) { source =>
-      FileParser.parseTestFile(source.getLines()).map { test =>
-        TestCase(
-          test.name,
-          parseInput(test.input, desc.tapeSeparator, desc.cellSeparator),
-          Option.when(test.expected != ERROR_MARKER)(parseInput(test.expected, desc.tapeSeparator, desc.cellSeparator))
-        )
-      }
-    }
+  def runTests(
+    interpreter: Interpreter,
+    tests: List[TestCase],
+    desc: RunDescription,
+    maxIter: Int
+  ): ExitCode = {
     val total = tests.size
     val programTapes = desc.td.tapes.length
 
     if (tests.isEmpty) {
-      interpreter.logLine(s"Cannot run tests: $testFile does not contain any tests")
+      interpreter.logLine("Cannot run tests: no tests provided")
       return ExitCode.Failure
     }
 
@@ -81,8 +59,8 @@ object TestRunner {
     interpreter: Interpreter,
     desc: RunDescription,
     maxIter: Int,
-    input: Array[List[Symbol]],
-    expected: Option[Array[List[Symbol]]]
+    input: List[List[Symbol]],
+    expected: Option[List[List[Symbol]]]
   ): TestResult = {
     def matches(tape: Tape, expectedData: List[Symbol]): Boolean =
       Position.interval(tape.leftmostUsed(), tape.rightmostUsed()).forall { p =>

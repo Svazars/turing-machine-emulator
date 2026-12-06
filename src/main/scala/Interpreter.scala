@@ -38,7 +38,7 @@ case class OutOfIterations(lastStep: Stepping.Success) extends ExecutionResult
 
 object Interpreter {
 
-  def tapesWithData(tapes: List[Tape], data: Array[List[Symbol]]): Iterator[Tape] = tapes.zip(data).iterator.map {
+  def tapesWithData(tapes: List[Tape], data: List[List[Symbol]]): Iterator[Tape] = tapes.zip(data).iterator.map {
     case (t, c) => c.zipWithIndex.foldLeft(t) { case (t, (c, p)) => t.withModifiedMemory(Position(p), c) }
   }
 
@@ -77,7 +77,7 @@ trait Interpreter extends Output {
           case (direction, oldPosition) => direction.computePosition(oldPosition)
         }
 
-        trace(rule.toString)
+        traceLog(rule.toString)
         trace(newTapes, newPositions)
 
         if (isOutOfTape(newPositions, newTapes)) {
@@ -122,12 +122,12 @@ trait Interpreter extends Output {
   private def trace(e: ExecutionContext): Unit = trace(e.tapes, e.head.positions)
 
   private def trace(ts: List[Tape], ps: List[Position]): Unit = ts.zip(ps).foreach {
-    case (t, p) => trace(PrettyPrint.computationState(t, p))
+    case (t, p) => traceLog(PrettyPrint.computationState(t, p))
   }
 
   def execute(startContext: ExecutionContext, maxTraceLength: Int): ExecutionResult = {
     require(maxTraceLength >= 2)
-    trace(s"Start execution from state: ${startContext.head.currentState.name}")
+    traceLog(s"Start execution from state: ${startContext.head.currentState.name}")
     trace(startContext)
     executeImpl(startContext, 1, maxTraceLength)
   }

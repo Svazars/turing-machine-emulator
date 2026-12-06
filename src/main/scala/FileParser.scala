@@ -1,35 +1,55 @@
 package nsu.turing
 
 import scala.annotation.tailrec
-import scala.io.Source
-import scala.util.Using
 
 case class TuringMachineDescription(program: Program, tapes: List[Tape])
 
-case class ParsedTest(name: String, input: String, expected: String)
+case class TestCase(name: String, input: List[List[Symbol]], expected: Option[List[List[Symbol]]]) {
+  def validateDimensions(programTapes: Int): Option[String] =
+    Option
+      .when(input.length != programTapes)(
+        s"Test $name defines ${input.length} tapes for input, but the program uses $programTapes")
+      .orElse(expected.collect {
+        case data if data.length != programTapes =>
+          s"Test $name defines ${data.length} tapes for output, but the program uses $programTapes"
+      })
+}
 
 object FileParser {
 
   private val COMMENT_MARKER = "//"
+  private val ERROR_MARKER = "ERROR"
   private val ALPHABET_KEY = "alphabet"
   private val TAPES_KEY = "tapes"
 
-  def parseTestFile(content: Iterator[String]): List[ParsedTest] =
-    content.flatMap(cleanLine).map(parseTest).toList
+  /** Parses test lines (e.g. `t1 : #0# -> #1#`, `t2 : 0 -> ERROR`) and decodes
+    * them with the given separators. */
+  def parseTestCases(tapeSeparator: String, cellSeparator: Option[String], content: Iterator[String]): List[TestCase] = {
+    def decode(raw: String): List[List[Symbol]] =
+      ArgParser.parseInput(raw, tapeSeparator, cellSeparator)
 
-  private def parseTest(line: String): ParsedTest = line.split(":", 2).map(_.trim) match {
+    content.flatMap(cleanLine).map { line =>
+      val (name, input, expected) = parseTestLine(line)
+      TestCase(
+        name,
+        decode(input),
+        Option.when(expected != ERROR_MARKER)(decode(expected)))
+    }.toList
+  }
+
+  def parseTestCases(tapeSeparator: String, cellSeparator: Option[String], content: String*): List[TestCase] =
+    parseTestCases(tapeSeparator, cellSeparator, content.iterator)
+
+  private def parseTestLine(line: String): (String, String, String) = line.split(":", 2).map(_.trim) match {
     case Array(name, rest) =>
       rest.split("->", 2).map(_.trim) match {
-        case Array(input, output) => ParsedTest(name, input, output)
+        case Array(input, output) => (name, input, output)
         case _ => throw new IllegalArgumentException(s"$line is not a valid test")
       }
     case _ => throw new IllegalArgumentException(s"$line is not a valid test")
   }
 
-  def parseProgramFile(filePath: String): TuringMachineDescription =
-    Using.resource(Source.fromFile(filePath))(source => parse(source.getLines()))
-
-  def parse(content: Iterator[String]): TuringMachineDescription = {
+  def parseProgram(content: Iterator[String]): TuringMachineDescription = {
     val lines = content.flatMap(cleanLine).toList
 
     val (alphabetLine, rest) = nextLine(lines, "First non-blank line should define alphabet")
