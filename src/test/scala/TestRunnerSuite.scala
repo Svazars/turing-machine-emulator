@@ -3,14 +3,12 @@ package nsu.turing
 import TestsCommon._
 import org.scalatest.funsuite.AnyFunSuite
 
-import scala.util.matching.Regex
-
 class TestRunnerSuite extends AnyFunSuite {
 
   private val INVERT_PROG =
     RunDescription(
       TuringMachineDescription(INVERT_PROGRAM, List(RightSidedTape(DEFAULT_SYMBOL))),
-      START, STOP, Regex.quote("|"), None)
+      START, STOP)
 
   private val DEFAULT_MAX_ITER = 1000
 

@@ -7,9 +7,7 @@ import scala.util.matching.Regex
 case class RunDescription(
   td: TuringMachineDescription,
   startState: State,
-  terminalState: State,
-  tapeSeparator: String,
-  cellSeparator: Option[String]
+  terminalState: State
 )
 
 class ConsoleInterpreter(trace: Boolean, verbose: Boolean)
@@ -64,7 +62,7 @@ object Main {
     val cellSeparator = config.inputCellSeparator
     interpreter.verboseLog(s"cell-separator: $cellSeparator")
 
-    val rdesc = RunDescription(description, config.startState, config.terminationState, tapeSeparator, cellSeparator)
+    val rdesc = RunDescription(description, config.startState, config.terminationState)
 
     config.testPath match {
       case Some(testFile) =>
