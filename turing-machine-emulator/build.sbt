@@ -1,10 +1,21 @@
-ThisBuild / version := "0.1.0-SNAPSHOT"
+ThisBuild / version := "0.2.0-SNAPSHOT"
 
-ThisBuild / scalaVersion := "2.13.12"
+ThisBuild / scalaVersion := "3.10.1"
 
-mainClass in Compile := Some("nsu.turing.Main")
+ThisBuild / scalacOptions ++= Seq(
+  "-deprecation",
+  "-feature",
+  "-unchecked",
+  "-Wunused:all",
+  "-Wvalue-discard"
+)
 
-libraryDependencies += "org.scalatest" %% "scalatest" % "3.2.15" % Test
+Compile / mainClass := Some("nsu.turing.Main")
+
+libraryDependencies ++= Seq(
+  "org.scalatest" %% "scalatest" % "3.2.15" % Test,
+  "com.github.scopt" %% "scopt" % "4.2.0"
+)
 
 lazy val root = (project in file("."))
   .settings(
