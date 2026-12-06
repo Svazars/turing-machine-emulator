@@ -26,6 +26,17 @@ class SamplesSuite extends AnyFunSuite {
     doRun("--program samples/HelloWorld_2d/hello.tur --input #|#", "Reached terminal state successfully!\n")
   }
 
+  test("Out-of-tape access is reported") {
+    // `non_capital_letters_state` moves left from position 0 on a right-sided tape.
+    doRun("--program samples/HelloWorld_1d/hello.tur --input # --start-state non_capital_letters_state",
+      "Error: out-of-tape access\n")
+  }
+
+  test("Exhausting the transition budget is reported") {
+    doRun("--program samples/HelloWorld_1d/hello.tur --input # --max-transitions 2",
+      "Error: not finished in 2 iterations\n")
+  }
+
   test("Add_1_1d") {
     val EXPECTED =
       """Running 12 tests:

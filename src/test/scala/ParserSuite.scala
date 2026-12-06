@@ -103,6 +103,21 @@ class ParserSuite extends AnyFunSuite {
     assertThrows[IllegalArgumentException] { FileParser.parseProgram(List("alphabet = [ #, 0, 1]", "tapes = [ infty ]", "START:", "# -> #R START", "# -> #R START").iterator) }
   }
 
+  test("Dual tape is parsed") {
+    val desc = FileParser.parseProgram(List("alphabet = [ #, 0, 1]", "tapes = [ dual ]", "START:", "# -> #R STOP").iterator)
+    assert(desc.tapes == List(InfiniteTape(DEFAULT_SYMBOL)))
+  }
+
+  test("Empty alphabet is rejected") {
+    assertThrows[IllegalArgumentException] { FileParser.parseProgram(List("alphabet = []", "tapes = [ right ]", "START:", "# -> #R STOP").iterator) }
+  }
+
+  test("Rule without a target state is rejected") {
+    assertThrows[IllegalArgumentException] {
+      FileParser.parseProgram(List("alphabet = [ #, 0, 1]", "tapes = [ right ]", "START:", "# -> #R").iterator)
+    }
+  }
+
   test("Corrupted rule") {
     assertThrows[IllegalArgumentException] { FileParser.parseProgram(List("alphabet = [ #, 0, 1]", "tapes = [ left ]", "START:", "# -> #R START", "# -> # END").iterator) }
     assertThrows[IllegalArgumentException] { FileParser.parseProgram(List("alphabet = [ #, 0, 1]", "tapes = [ left ]", "START:", "# -> #R START", "#  #R END").iterator) }

@@ -39,6 +39,10 @@ class TestRunnerSuite extends AnyFunSuite {
   private val WRONG_OUTPUT_DIMENSION = description("t1 : # -> #|#",
     TestCase("t1", List(List(DEFAULT_SYMBOL)), Some(List(List(DEFAULT_SYMBOL), List(DEFAULT_SYMBOL)))))
 
+  /** `t1 : 0 -> #` — the program has no rule for `0`, so it errors instead of finishing. */
+  private val ERROR_WHILE_OUTPUT_EXPECTED = description("t1 : 0 -> #",
+    TestCase("t1", List(List(l0)), Some(List(List(DEFAULT_SYMBOL)))))
+
   private def runCases(tests: TestCase*): (String, ExitCode) = runCases(DEFAULT_MAX_ITER, tests*)
 
   private def runCases(maxIter: Int, tests: TestCase*): (String, ExitCode) = {
@@ -115,6 +119,15 @@ class TestRunnerSuite extends AnyFunSuite {
     val (out, code) = runCases(WRONG_OUTPUT_DIMENSION)
 
     assert(out == "Cannot run tests: Test t1 defines 2 tapes for output, but the program uses 1\n")
+    assert(code == ExitCode.Failure)
+  }
+
+  test("Expected output while the run errors fails the run") {
+    // `0` is not readable, so the program errors out; the test expects `#`.
+    val (out, code) = runCases(ERROR_WHILE_OUTPUT_EXPECTED)
+
+    assert(out.contains("Failure: Encountered error"))
+    assert(out.contains("while expected to finish test"))
     assert(code == ExitCode.Failure)
   }
 

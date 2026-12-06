@@ -137,6 +137,20 @@ class InterreterSuite_Execution extends AnyFunSuite {
     }
   }
 
+  test("Head positions must match the program dimension") {
+    val twoTapeProgram = Program(BINARY_ALPHABET,
+      Rule(START, START, List(DEFAULT_SYMBOL, DEFAULT_SYMBOL), List(DEFAULT_SYMBOL, DEFAULT_SYMBOL), List(NoMove, NoMove)))
+
+    assertThrows[IllegalArgumentException] {
+      ExecutionContext(
+        twoTapeProgram,
+        Head(START, List(Position.ZERO)),
+        STOP,
+        List(RightSidedTape(DEFAULT_SYMBOL), RightSidedTape(DEFAULT_SYMBOL)),
+        None)
+    }
+  }
+
   test("Out of iterations: 0") { assertThrows[IllegalArgumentException] { testOoIN(0) } }
   test("Out of iterations: 1") { assertThrows[IllegalArgumentException] { testOoIN(0) } }
   test("Out of iterations: 3  ") { testOoIN(3) }
