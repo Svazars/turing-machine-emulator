@@ -71,7 +71,7 @@ class TestRunnerSuite extends AnyFunSuite {
 
     assert(out.startsWith(
       """Running 1 tests:
-        |  1 / 1: t1 ...failed!
+        |  1 / 1: t1 ... failed!
         |Failure: Actual output differs from expected
         |Error trace:
         |============
@@ -92,16 +92,16 @@ class TestRunnerSuite extends AnyFunSuite {
 
     assert(out ==
       """Running 1 tests:
-        |  1 / 1: t1 ...success in 2 iterations.
+        |  1 / 1: t1 ... success in 1 iterations.
         |""".stripMargin)
     assert(code == ExitCode.Success)
   }
 
   test("Running out of iterations fails the run") {
-    val (out, code) = runCases(maxIter = 2, ONE_TAPE_PASS)
+    val (out, code) = runCases(maxIter = 1, ONE_TAPE_PASS)
 
     assert(out.contains(
-      "Failure: Performed 2 transitions and not reached termination or error state. " +
+      "Failure: Performed 1 transitions and not reached termination or error state. " +
         s"Maybe you should increase ${Config.MAX_TRANSITIONS_OPTION}?"))
     assert(code == ExitCode.Failure)
   }
@@ -132,8 +132,8 @@ class TestRunnerSuite extends AnyFunSuite {
   test("Failure stops the run before later tests") {
     val (out, code) = runCases(ONE_TAPE_PASS, ONE_TAPE_MISMATCH, ONE_TAPE_PASS)
 
-    assert(out.contains("1 / 3: t1 ...success"))
-    assert(out.contains("2 / 3: t1 ...failed!"))
+    assert(out.contains("1 / 3: t1 ... success"))
+    assert(out.contains("2 / 3: t1 ... failed!"))
     assert(!out.contains("3 / 3"))
     assert(code == ExitCode.Failure)
   }

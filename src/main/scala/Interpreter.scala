@@ -125,24 +125,26 @@ trait Interpreter extends Output {
     case (t, p) => traceLog(PrettyPrint.computationState(t, p))
   }
 
-  def execute(startContext: ExecutionContext, maxTraceLength: Int): ExecutionResult = {
-    require(maxTraceLength >= 2)
+  def execute(startContext: ExecutionContext, maxTransitions: Int): ExecutionResult = {
+    require(maxTransitions >= 1,
+      s"Max transitions must be a positive integer, got $maxTransitions")
     traceLog(s"Start execution from state: ${startContext.head.currentState.name}")
     trace(startContext)
-    executeImpl(startContext, 1, maxTraceLength)
+    executeImpl(startContext, maxTransitions)
   }
 
+  /** Performs at most `remaining` steps. Termination is accepted on any step,
+    * including the very last one, so `--max-transitions N` allows N steps. */
   @tailrec
-  private def executeImpl(startContext: ExecutionContext, currentIter: Int, maxIter: Int): ExecutionResult = {
-    require(maxIter >= 1)
-    require((1 <= currentIter) && (currentIter <= maxIter))
+  private def executeImpl(context: ExecutionContext, remaining: Int): ExecutionResult = {
+    require(remaining >= 1, s"Internal error: remaining = $remaining")
 
-    step(startContext) match {
-      case s @ Stepping.Success(rule, context) =>
-        if (currentIter == maxIter - 1) {
+    step(context) match {
+      case s @ Stepping.Success(rule, next) =>
+        if (remaining == 1) {
           OutOfIterations(s)
         } else {
-          executeImpl(context, currentIter + 1, maxIter)
+          executeImpl(next, remaining - 1)
         }
 
       case t: Stepping.Terminated => Success(t)

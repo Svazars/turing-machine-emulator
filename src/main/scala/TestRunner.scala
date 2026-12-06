@@ -30,7 +30,7 @@ object TestRunner {
 
     interpreter.logLine(s"Running $total tests:")
     val allPassed = tests.zipWithIndex.forall { case (test, idx) =>
-      interpreter.logRaw(s"  ${idx + 1} / $total: ${test.name} ...")
+      interpreter.logRaw(s"  ${idx + 1} / $total: ${test.name} ... ")
       runTest(interpreter, desc, maxIter, test.input, test.expected) match {
         case Passed(iterations) =>
           interpreter.logLine(s"success in $iterations iterations.")
@@ -83,11 +83,12 @@ object TestRunner {
     )
 
     val trace = interpreter.fullTraceOf(emulation)
+    val iterations = trace.length - 1
     emulation match {
       case Success(s) =>
         expected match {
           case Some(expectedData) if s.context.tapes.zip(expectedData).forall { case (t, d) => matches(t, d) } =>
-            Passed(trace.length)
+            Passed(iterations)
 
           case Some(_) =>
             Failed("Actual output differs from expected", trace)
@@ -97,11 +98,11 @@ object TestRunner {
         }
 
       case OutOfIterations(_) =>
-        Failed(s"Performed ${trace.length} transitions and not reached termination or error state. Maybe you should increase ${Config.MAX_TRANSITIONS_OPTION}?", trace)
+        Failed(s"Performed $iterations transitions and not reached termination or error state. Maybe you should increase ${Config.MAX_TRANSITIONS_OPTION}?", trace)
 
       case err @ (OutOfTape(_) | RuleNotFound(_)) =>
         expected match {
-          case None => Passed(trace.length)
+          case None => Passed(iterations)
           case Some(_) => Failed(s"Encountered error $err while expected to finish test", trace)
         }
     }

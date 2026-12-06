@@ -152,10 +152,22 @@ class InterreterSuite_Execution extends AnyFunSuite {
   }
 
   test("Out of iterations: 0") { assertThrows[IllegalArgumentException] { testOoIN(0) } }
-  test("Out of iterations: 1") { assertThrows[IllegalArgumentException] { testOoIN(0) } }
+  test("Out of iterations: 1") { testOoIN(1) }
   test("Out of iterations: 3  ") { testOoIN(3) }
   test("Out of iterations: 10 ") { testOoIN(10) }
   test("Out of iterations: 100") { testOoIN(100) }
+
+  test("Exactly max-transitions steps are allowed") {
+    val mid = State("MID")
+    val twoStepProgram = Program(BINARY_ALPHABET,
+      Rule(START, mid, List(DEFAULT_SYMBOL), List(DEFAULT_SYMBOL), List(MoveRight)),
+      Rule(mid, STOP, List(DEFAULT_SYMBOL), List(DEFAULT_SYMBOL), List(NoMove)),
+    )
+    val ctx = Interpreter.initialContext(twoStepProgram, START, STOP, InfiniteTape(DEFAULT_SYMBOL))
+
+    assert(interpreter.execute(ctx, 2).isInstanceOf[Success])
+    assert(interpreter.execute(ctx, 1).isInstanceOf[OutOfIterations])
+  }
 
   private def testOoIN(N: Int): Unit = {
     val SPIN_PROGRAM = Program(BINARY_ALPHABET,
@@ -166,7 +178,7 @@ class InterreterSuite_Execution extends AnyFunSuite {
     (interpreter.execute(e1, N): @unchecked) match {
       case ooi: OutOfIterations =>
         val trace = interpreter.fullTraceOf(ooi)
-        assert(trace.length == N)
+        assert(trace.length == N + 1)
         for ((e, i) <- trace.zipWithIndex) {
           assert(e.head.currentState == START)
           assert(e.head.positions.head == Position(i))

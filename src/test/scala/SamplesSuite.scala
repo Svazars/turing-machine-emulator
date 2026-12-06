@@ -40,18 +40,18 @@ class SamplesSuite extends AnyFunSuite {
   test("Add_1_1d") {
     val EXPECTED =
       """Running 12 tests:
-        |  1 / 12: test_empty ...success in 3 iterations.
-        |  2 / 12: test_zero ...success in 4 iterations.
-        |  3 / 12: test_1 ...success in 5 iterations.
-        |  4 / 12: test_2 ...success in 4 iterations.
-        |  5 / 12: test_3 ...success in 6 iterations.
-        |  6 / 12: test_4 ...success in 4 iterations.
-        |  7 / 12: test_5 ...success in 5 iterations.
-        |  8 / 12: test_6 ...success in 4 iterations.
-        |  9 / 12: test_7 ...success in 7 iterations.
-        |  10 / 12: test_127 ...success in 11 iterations.
-        |  11 / 12: test_567 ...success in 7 iterations.
-        |  12 / 12: test_1023 ...success in 14 iterations.
+        |  1 / 12: test_empty ... success in 2 iterations.
+        |  2 / 12: test_zero ... success in 3 iterations.
+        |  3 / 12: test_1 ... success in 4 iterations.
+        |  4 / 12: test_2 ... success in 3 iterations.
+        |  5 / 12: test_3 ... success in 5 iterations.
+        |  6 / 12: test_4 ... success in 3 iterations.
+        |  7 / 12: test_5 ... success in 4 iterations.
+        |  8 / 12: test_6 ... success in 3 iterations.
+        |  9 / 12: test_7 ... success in 6 iterations.
+        |  10 / 12: test_127 ... success in 10 iterations.
+        |  11 / 12: test_567 ... success in 6 iterations.
+        |  12 / 12: test_1023 ... success in 13 iterations.
         |""".stripMargin
     doRun("--program samples/Add_1_1d/Add.tur --test samples/Add_1_1d/Add.test", EXPECTED)
   }
