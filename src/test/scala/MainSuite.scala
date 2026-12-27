@@ -15,7 +15,7 @@ class MainSuite extends AnyFunSuite{
       """turing-machine-emulator
         |Usage: turing-machine-emulator [options]
         |
-        |  --help                   Prints this help.
+        |  -h, --help               Prints this help.
         |  --verbose                Enables internal emulator logging. Intended for debug only.
         |  --trace                  Logs every transition executed by a program. Intended for debug only.
         |  --input-tape-separator <value>
@@ -28,11 +28,12 @@ class MainSuite extends AnyFunSuite{
         |                           | ff | ss | tt | # | # |...
         |                           
         |                           Example #2:
-        |                               --input "ff,ss,tt"
+        |                               --input "ff::ss::tt" --input-cell-separator "::"
         |                           corresponds to
-        |                           | f | f | , | s | s | , | t | t | # | # |...
+        |                           | ff | ss | tt | # | # |...
+        |                           The separator can be any literal string, including a multi-character one.
         |  --input <value>          Input to the program as a string. By default, each character assumed to be a separate symbol (1-char alphabets are the most common case), special symbol '|' treated as a tape separator.
-        |                           For example, `#01##01#' corresponds to the following 1-tape configuration:
+        |                           For example, `#01##01#` corresponds to the following 1-tape configuration:
         |                           | # | 0 | 1 | # | # | 0 | 1 | # | # | # | ...
         |                           
         |                           and '#01#|#01#' corresponds to the following 2-tape configuration:

@@ -7,11 +7,16 @@ import scala.annotation.tailrec
 import scala.collection.mutable
 
 case class ExecutionContext(program: Program, head: Head, terminalState: State, tapes: List[Tape], prevContext: Option[ExecutionContext]) {
-  require(head.positions.length == dimension, s"Dimension = $dimension, head.positions = ${head.positions.length}")
-  require(!isOutOfTape(head.positions, tapes))
-  require(tapes.length == dimension)
-  require(prevContext.forall(_.program == program))
-  require(prevContext.forall(_.terminalState == terminalState))
+  require(head.positions.length == dimension,
+    s"Head has ${head.positions.length} positions, but the program has $dimension tapes")
+  require(!isOutOfTape(head.positions, tapes),
+    s"Head is out of tape: positions = ${head.positions.mkString(", ")}")
+  require(tapes.length == dimension,
+    s"Program uses $dimension tapes, but ${tapes.length} tapes were provided")
+  require(prevContext.forall(_.program == program),
+    "Previous context belongs to a different program")
+  require(prevContext.forall(_.terminalState == terminalState),
+    s"Previous context has terminal state ${prevContext.map(_.terminalState).orNull}, expected $terminalState")
 
   def dimension: Int = program.dimension
 }
@@ -38,9 +43,12 @@ case class OutOfIterations(lastStep: Stepping.Success) extends ExecutionResult
 
 object Interpreter {
 
-  def tapesWithData(tapes: List[Tape], data: List[List[Symbol]]): Iterator[Tape] = tapes.zip(data).iterator.map {
-    case (t, c) => c.zipWithIndex.foldLeft(t) { case (t, (c, p)) => t.withModifiedMemory(Position(p), c) }
-  }
+  def tapesWithData(tapes: List[Tape], data: List[List[Symbol]]): Iterator[Tape] =
+    tapes.zip(data).iterator.map { case (tape, cells) =>
+      cells.zipWithIndex.foldLeft(tape) { case (acc, (cell, index)) =>
+        acc.withModifiedMemory(tape.positionOf(index), cell)
+      }
+    }
 
   def initialContext(p: Program, s: State, t: State, tapes: Tape*): ExecutionContext = initialContext(p, s, t, tapes.iterator)
   def initialContext(p: Program, s: State, t: State, tapesI: Iterator[Tape]): ExecutionContext = {

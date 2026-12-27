@@ -50,6 +50,8 @@ abstract class Tape(val defaultSymbol: Symbol, private val memoryState: Map[Posi
   def leftmostUsed(): Position = memoryState.keys.min
   def rightmostUsed(): Position = memoryState.keys.max
 
+  def positionOf(index: Int): Position = Position(index)
+  def indexOf(pos: Position): Option[Int] = Option.when(pos.offs.isValidInt && pos.offs >= 0)(pos.offs.toInt)
   def isValidPosition(pos: Position): Boolean
   protected def withMemory(pos: Position, sym: Symbol): Tape
 }
@@ -76,6 +78,10 @@ object RightSidedTape {
 // infinite to the left
 case class LeftSidedTape(override val defaultSymbol: Symbol, memoryState: Map[Position, Symbol]) extends Tape(defaultSymbol, memoryState) {
   override def isValidPosition(pos: Position): Boolean = pos <= Position.ZERO
+  override def positionOf(index: Int): Position = Position(-index)
+  override def indexOf(pos: Position): Option[Int] =
+    Option.when(pos.offs.isValidInt && pos.offs <= 0)((-pos.offs).toInt)
+
   override protected def withMemory(pos: Position, sym: Symbol): Tape = LeftSidedTape(defaultSymbol, memoryState + (pos -> sym))
 }
 
@@ -89,8 +95,9 @@ case object MoveLeft extends Direction("L")  { override def computePosition(p: P
 case object NoMove extends Direction("H")    { override def computePosition(p: Position): Position = p }
 
 case class Rule(from: State, to: State, read: List[Symbol], write: List[Symbol], move: List[Direction]) {
-  require(write.length == dimension)
-  require(move.length == dimension)
+  require(dimension > 0, s"Rule must read at least one symbol (one per tape): ${from.name}")
+  require(write.length == dimension, s"Rule reads $dimension symbols but writes ${write.length}: ${from.name}")
+  require(move.length == dimension, s"Rule reads $dimension symbols but moves ${move.length}: ${from.name}")
 
   def dimension: Int = read.length
 
@@ -126,5 +133,33 @@ object Program {
       val key = (r.from, r.read)
       if (acc.contains(key)) throw new IllegalArgumentException(s"Conflicting rules: $r and ${acc(key)}")
       acc + (key -> r)
+    }
+}
+object Text {
+
+  /** Splits `value` at every non-overlapping occurrence of `separator`, which
+    * is taken literally (regex metacharacters have no special meaning).
+    *
+    * Unlike `String.split`:
+    *  - a trailing separator yields a trailing empty part;
+    *  - `limit` is the maximum number of parts (like Python's `maxsplit + 1`),
+    *    so `limit = 2` splits at most once;
+    *  - an empty separator splits into single characters. */
+  def splitLiterally(value: String, separator: String, limit: Int = Int.MaxValue): List[String] =
+    if (limit <= 1) List(value)
+    else if (separator.isEmpty) value.toCharArray.map(_.toString).toList
+    else {
+      val parts = List.newBuilder[String]
+      var from = 0
+      var splits = 0
+      var at = value.indexOf(separator)
+      while (at >= 0 && splits < limit - 1) {
+        parts += value.substring(from, at)
+        from = at + separator.length
+        splits += 1
+        at = value.indexOf(separator, from)
+      }
+      parts += value.substring(from)
+      parts.result()
     }
 }

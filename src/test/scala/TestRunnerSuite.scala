@@ -72,11 +72,12 @@ class TestRunnerSuite extends AnyFunSuite {
     assert(out.startsWith(
       """Running 1 tests:
         |  1 / 1: t1 ... failed!
-        |Failure: Actual output differs from expected
+        |Failure: Actual output differs from expected: expected `#|0|#`, got `#|#|#`
         |Error trace:
         |============
         |""".stripMargin))
     assert(out.endsWith("============\n"))
+    assert(out.contains("Failure: Actual output differs from expected: expected `#|0|#`, got `#|#|#`"))
     assert(code == ExitCode.Failure)
   }
 
@@ -126,6 +127,34 @@ class TestRunnerSuite extends AnyFunSuite {
 
     assert(out.contains("Failure: Encountered error"))
     assert(out.contains("while expected to finish test"))
+    assert(code == ExitCode.Failure)
+  }
+
+  test("Expected output longer than the used tape is not a false pass") {
+    // The program leaves `#` at position 0; expecting `#x` used to pass because
+    // only the tape's used range was compared.
+    val caseWithTrailingSymbol = TestCase("t1", List(List(DEFAULT_SYMBOL)),
+      Some(List(List(DEFAULT_SYMBOL, Symbol("x")))))
+    val (out, code) = runCases(caseWithTrailingSymbol)
+
+    assert(out.contains("Failure: Actual output differs from expected"), out)
+    assert(out.contains("expected `#|x`, got `#|#`"), out)
+    assert(code == ExitCode.Failure)
+  }
+
+  test("Expected output shorter than the used tape is not a false pass") {
+    // The program writes `1` at position 0 but the test expects only `#`.
+    val writesExtra = RunDescription(
+      TuringMachineDescription(
+        Program(BINARY_ALPHABET,
+          Rule(START, STOP, List(DEFAULT_SYMBOL), List(l1), List(NoMove))),
+        List(RightSidedTape(DEFAULT_SYMBOL))),
+      START, STOP)
+    val (t, c) = output(trace = false, verbose = false)
+    val code = TestRunner.runTests(c, List(TestCase("t1", List(List(DEFAULT_SYMBOL)),
+      Some(List(List(DEFAULT_SYMBOL))))), writesExtra, DEFAULT_MAX_ITER)
+
+    assert(t.string().contains("Failure: Actual output differs from expected"), t.string())
     assert(code == ExitCode.Failure)
   }
 

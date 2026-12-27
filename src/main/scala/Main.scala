@@ -2,7 +2,6 @@ package nsu.turing
 
 import scala.io.Source
 import scala.util.Using
-import scala.util.matching.Regex
 
 case class RunDescription(
   td: TuringMachineDescription,
@@ -56,7 +55,7 @@ object Main {
     val maxIter = config.maxTransitions
     interpreter.verboseLog(s"maxIter: $maxIter")
 
-    val tapeSeparator = Regex.quote(config.inputTapeSeparator)
+    val tapeSeparator = config.inputTapeSeparator
     interpreter.verboseLog(s"tape-separator: $tapeSeparator")
 
     val cellSeparator = config.inputCellSeparator

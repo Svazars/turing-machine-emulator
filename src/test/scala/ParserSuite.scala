@@ -1,14 +1,12 @@
 package nsu.turing
 
-import TestsCommon.{description, DEFAULT_SYMBOL, INVERT_PROGRAM}
+import TestsCommon.{description, DEFAULT_SYMBOL, INVERT_PROGRAM, START, STOP}
 
 import org.scalatest.funsuite.AnyFunSuite
 
-import scala.util.matching.Regex
-
 class ParserSuite extends AnyFunSuite {
 
-  private val TAPE_SEPARATOR = Regex.quote("|")
+  private val TAPE_SEPARATOR = "|"
   private val COMMA = Some(",")
   private def parseTests(lines: String*): List[TestCase] =
     FileParser.parseTestCases(TAPE_SEPARATOR, None, lines*)
@@ -99,6 +97,19 @@ class ParserSuite extends AnyFunSuite {
     assertThrows[IllegalArgumentException] { FileParser.parseProgram(List("alphabet = ] #, 0, 1 [").iterator) }
   }
 
+  test("Help Example #2 uses symbols that are actually allowed") {
+    val desc = FileParser.parseProgram(List(
+      "alphabet = [ #, ff, ss, tt]",
+      "tapes = [ right ]",
+      "START:",
+      "ff -> ssR S1",
+      "S1:",
+      "ss -> ttR S2",
+      "S2:",
+      "tt -> #H STOP").iterator)
+    assert(desc.program.alphabet.symbols.map(_.value).contains("ff"))
+  }
+
   test("Invalid tape type") {
     assertThrows[IllegalArgumentException] { FileParser.parseProgram(List("alphabet = [ #, 0, 1]", "tapes = [ infty ]", "START:", "# -> #R START", "# -> #R START").iterator) }
   }
@@ -123,6 +134,13 @@ class ParserSuite extends AnyFunSuite {
     assertThrows[IllegalArgumentException] { FileParser.parseProgram(List("alphabet = [ #, 0, 1]", "tapes = [ left ]", "START:", "# -> #R START", "#  #R END").iterator) }
   }
 
+  test("A rule with mismatched arity names the counts") {
+    val e = intercept[IllegalArgumentException] {
+      Rule(START, STOP, List(Symbol("#")), List(Symbol("#"), Symbol("0")), List(NoMove))
+    }
+    assert(e.getMessage.contains("reads 1 symbols but writes 2"))
+  }
+
   test("Test cases are decoded with the given separators") {
     val cases = parseTests(
       "t1 : #01|# -> #10|#",
@@ -135,6 +153,21 @@ class ParserSuite extends AnyFunSuite {
     val cases = FileParser.parseTestCases(TAPE_SEPARATOR, COMMA, "t1 : ff,ss -> ff")
 
     assert(cases == List(CELL_SEPARATED_CASE))
+  }
+
+  test("Separators are literal, not regular expressions") {
+    // `.` and `+` are regex metacharacters; both must be split literally.
+    val cases = FileParser.parseTestCases(".", Some("+"), "t1 : a+b -> a+b")
+
+    assert(cases == List(TestCase("t1", List(List(Symbol("a"), Symbol("b"))), Some(List(List(Symbol("a"), Symbol("b")))))))
+  }
+
+  test("Literal splitting keeps empty parts and multi-character separators") {
+    assert(Text.splitLiterally("a.b", ".") == List("a", "b"))
+    assert(Text.splitLiterally("a..b", "..") == List("a", "b"))
+    assert(Text.splitLiterally("a||b", "|") == List("a", "", "b"))
+    assert(Text.splitLiterally("ab|", "|") == List("ab", ""))
+    assert(Text.splitLiterally("abc", "") == List("a", "b", "c"))
   }
 
   test("Malformed test line is rejected") {

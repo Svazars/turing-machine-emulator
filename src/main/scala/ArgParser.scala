@@ -47,11 +47,11 @@ object ArgParser {
 
   /** Decodes an `--input`/test value into per-tape symbol lists. */
   def parseInput(raw: String, tapeSeparator: String, cellSeparator: Option[String]): List[List[Symbol]] =
-    raw.split(tapeSeparator).toList map { arr =>
+    Text.splitLiterally(raw, tapeSeparator).map { tape =>
       (cellSeparator match {
-        case Some(s) => arr.split(s)
-        case None => arr.toCharArray.map(_.toString)
-      }).map(Symbol.apply).toList
+        case Some(separator) => Text.splitLiterally(tape, separator)
+        case None => tape.toCharArray.map(_.toString).toList
+      }).map(Symbol.apply)
     }
 
   private given Read[State] = Read.reads(State.apply)
@@ -74,7 +74,7 @@ object ArgParser {
   private lazy val parser: OParser[?, Config] = OParser.sequence(
     programName(Config.PROGRAM_NAME),
     head(Config.PROGRAM_NAME),
-    builder.help(bareName(Config.HELP_OPTION)).text("Prints this help."),
+    builder.help(bareName(Config.HELP_OPTION)).abbr("h").text("Prints this help."),
     flag(Config.VERBOSE_OPTION, "Enables internal emulator logging. Intended for debug only.", _.copy(verbose = true)),
     flag(Config.TRACE_OPTION, "Logs every transition executed by a program. Intended for debug only.", _.copy(trace = true)),
     argument[String](Config.INPUT_TAPE_SEPARATOR_OPTION,
@@ -89,16 +89,17 @@ object ArgParser {
         "corresponds to\n" +
         "| ff | ss | tt | # | # |...\n" +
         s"\nExample #2:\n" +
-        s"""    ${Config.INPUT_OPTION} "ff,ss,tt"\n""" +
+        s"""    ${Config.INPUT_OPTION} "ff::ss::tt" ${Config.INPUT_CELL_SEPARATOR_OPTION} "::"\n""" +
         "corresponds to\n" +
-        "| f | f | , | s | s | , | t | t | # | # |...\n",
+        "| ff | ss | tt | # | # |...\n" +
+        "The separator can be any literal string, including a multi-character one.",
       (v, c) => c.copy(inputCellSeparator = Some(v))),
     argument[String](Config.INPUT_OPTION,
       "Input to the program as a string. " +
         "By default, each character assumed to be a separate symbol " +
         s"(1-char alphabets are the most common case), special symbol '${Config.DEFAULT_TAPE_SEPARATOR}' " +
         "treated as a tape separator.\n" +
-        s"For example, `#01##01#' corresponds to the following 1-tape configuration:\n" +
+        s"For example, `#01##01#` corresponds to the following 1-tape configuration:\n" +
         "| # | 0 | 1 | # | # | 0 | 1 | # | # | # | ...\n\n" +
         s"and '#01#|#01#' corresponds to the following 2-tape configuration:\n" +
         s"| # | 0 | 1 | # | # ...\n" +

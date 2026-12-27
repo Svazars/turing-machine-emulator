@@ -8,6 +8,47 @@ class InterpreterSuite_Stepping extends AnyFunSuite {
 
   private val interpreter = new TestInterpreterOutput(trace = false, verbose = false)
 
+  test("Input is placed left-to-right on right and dual tapes") {
+    val data = List(List(l0, l1, DEFAULT_SYMBOL))
+    val right = Interpreter.tapesWithData(List(RightSidedTape(DEFAULT_SYMBOL)), data).next()
+
+    assert(PrettyPrint.tapeSegment(right, 0, 3) == "0|1|#|#")
+    assert(right.leftmostUsed() == Position.ZERO)
+    assert(right.rightmostUsed() == Position(2))
+  }
+
+  test("Input is placed in mirror order on left tapes") {
+    val data = List(List(l0, l1, DEFAULT_SYMBOL))
+    val left = Interpreter.tapesWithData(List(LeftSidedTape(DEFAULT_SYMBOL)), data).next()
+
+    assert(PrettyPrint.tapeSegment(left, -2, 0) == "#|1|0")
+    assert(left.read(Position.ZERO) == l0)
+    assert(left.read(Position(-1)) == l1)
+    assert(left.read(Position(-2)) == DEFAULT_SYMBOL)
+    assert(left.rightmostUsed() == Position.ZERO)
+    assert(left.leftmostUsed() == Position(-2))
+  }
+
+  test("A left tape accepts multi-cell input") {
+    val tapes = Interpreter.tapesWithData(List(LeftSidedTape(DEFAULT_SYMBOL)), List(List(l1, l0, l1))).toList
+    val ctx = Interpreter.initialContext(INVERT_PROGRAM, START, STOP, tapes.iterator)
+
+    assert(PrettyPrint.tapeSegment(ctx.tapes.head, -3, 0) == "#|1|0|1")
+  }
+
+  test("Left-tape cell layout is a mirror of the index") {
+    val left = LeftSidedTape(DEFAULT_SYMBOL)
+    assert(left.positionOf(0) == Position.ZERO)
+    assert(left.positionOf(3) == Position(-3))
+    assert(left.indexOf(Position(-2)).contains(2))
+    assert(left.indexOf(Position.ZERO).contains(0))
+    assert(left.indexOf(Position(1)).isEmpty)
+
+    val right = RightSidedTape(DEFAULT_SYMBOL)
+    assert(right.positionOf(3) == Position(3))
+    assert(right.indexOf(Position(-1)).isEmpty)
+  }
+
   test("Always left on right-infinite tape") {
     val e1 = Interpreter.initialContext(ALWAYS_LEFT_PROGRAM, START, STOP, RightSidedTape(DEFAULT_SYMBOL))
     (interpreter.step(e1): @unchecked) match {
