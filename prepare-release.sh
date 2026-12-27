@@ -9,7 +9,7 @@ echo "VERSION=$VERSION"
 
 # Build and test from a clean state so that the packaged jar is never stale
 # and never coverage-instrumented.
-sbt -batch "clean; compile; test"
+sbt -batch "clean; compile; test; assembly"
 
 export TARGET_DIR=turing-machine-emulator-$VERSION
 rm -rf $TARGET_DIR
